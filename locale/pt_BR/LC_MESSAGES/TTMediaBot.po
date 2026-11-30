@@ -1362,6 +1362,18 @@ msgstr "Título Desconhecido"
 msgid "Unknown"
 msgstr "Desconhecido"
 
+#: bot/commands/__init__.py
+msgid "Cancelled."
+msgstr "Cancelado."
+
+#: bot/commands/user_commands.py
+msgid "Preparing playback..."
+msgstr "Preparando a reprodução..."
+
+#: bot/commands/user_commands.py
+msgid "The bot is shutting down"
+msgstr "O bot está sendo encerrado"
+
 #~ msgid "The cache file is already used by another instance of the bot."
 #~ msgstr "O arquivo de cache já é usado por outra instância do bot."
 

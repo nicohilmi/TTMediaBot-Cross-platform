@@ -1365,6 +1365,18 @@ msgstr "Bilinmeyen Başlık"
 msgid "Unknown"
 msgstr "Bilinmiyor"
 
+#: bot/commands/__init__.py
+msgid "Cancelled."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "Preparing playback..."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "The bot is shutting down"
+msgstr ""
+
 #~ msgid "The cache file is already used by another instance of the bot."
 #~ msgstr "Önbellek dosyası, botun başka bir örneği tarafından zaten kullanılıyor."
 

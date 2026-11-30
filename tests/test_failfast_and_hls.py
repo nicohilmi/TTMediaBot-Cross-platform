@@ -1,5 +1,5 @@
 """Fail-fast stream handling, HLS-only ffmpeg options, no blocking of the audio pump,
-no pre-warm thread churn and no runaway autoplay (the five findings of the 8 Nov 2026 log)."""
+and no runaway autoplay (the findings of the 8 Nov 2026 log)."""
 import subprocess
 import threading
 import time
@@ -7,7 +7,6 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from bot import Bot
 from bot.player import ffmpeg_engine as fe
 from bot.player.autoplay_gate import AutoplayGate
 from bot.player.enums import Mode, State, TrackType
@@ -27,7 +26,7 @@ LIVE_NOT_HLS_URL = (
     "https://rr1---sn-2uuxa3vh-ngbs.googlevideo.com/videoplayback?itag=140"
     "&source=yt_live_broadcast&live=1&sq=12"
 )
-HLS_ONLY = ["-extension_picky", "-allowed_extensions", "-allowed_segment_extensions", "-reconnect_at_eof"]
+HLS_ONLY = ["-extension_picky", "-allowed_extensions", "-allowed_segment_extensions"]
 ALL_HLS_OPTIONS = {"extension_picky", "allowed_extensions", "allowed_segment_extensions"}
 HTTP_OPTIONS = {"user_agent", "headers", "reconnect", "reconnect_at_eof"}
 
@@ -59,7 +58,48 @@ class HlsOptionTests(TestCase):
         self.assertEqual(command[command.index("-extension_picky") + 1], "0")
         self.assertEqual(command[command.index("-allowed_extensions") + 1], "ALL")
         self.assertEqual(command[command.index("-allowed_segment_extensions") + 1], "ALL")
-        self.assertEqual(command[command.index("-reconnect_at_eof") + 1], "1")
+
+    def test_an_hls_playlist_never_gets_reconnect_at_eof(self):
+        # The end of the HTTP response that carries the manifest is normal; reconnecting at EOF
+        # made ffmpeg loop on the manifest. The build lists the option, and it is still left out.
+        self.assertIn("reconnect_at_eof", fe._HTTP_OPTIONS_CACHE["ffmpeg"])
+        for url in (HLS_URL, WEBM_URL, "https://x.test/a.mp3", "song.mp3"):
+            with self.subTest(url=url):
+                self.assertNotIn("-reconnect_at_eof", self.command(url))
+        self.assertNotIn("-reconnect_at_eof", self.command(WEBM_URL, hls=True))
+        # the ordinary HTTP reconnect flags of every remote input are unchanged
+        self.assertIn("-reconnect", self.command(HLS_URL))
+
+    def test_mp3_webm_and_plain_radio_never_get_hls_options(self):
+        for url in (
+            "https://cdn.example.test/song.mp3",
+            WEBM_URL,
+            "https://radio.example.test/live/stream.aac",
+            "https://radio.example.test:8000/;stream.mp3",
+        ):
+            with self.subTest(url=url):
+                command = self.command(url)
+                for flag in HLS_ONLY:
+                    self.assertNotIn(flag, command)
+
+    def test_hls_options_follow_the_ffmpeg_build_check(self):
+        for supported, expected in (
+            (set(), []),
+            ({"extension_picky"}, ["-extension_picky"]),
+            ({"allowed_extensions", "allowed_segment_extensions"}, ["-allowed_extensions", "-allowed_segment_extensions"]),
+            (set(ALL_HLS_OPTIONS), ["-extension_picky", "-allowed_extensions", "-allowed_segment_extensions"]),
+        ):
+            with self.subTest(supported=sorted(supported)):
+                fe._HLS_OPTIONS_CACHE["ffmpeg"] = set(supported)
+                command = self.command(HLS_URL)
+                self.assertEqual([flag for flag in HLS_ONLY if flag in command], expected)
+
+    def test_http_headers_from_the_extractor_still_reach_an_hls_input(self):
+        request = fe._Request(HLS_URL, {"Origin": "https://www.youtube.com"}, "UA/1", None)
+        command = self.engine._build_command(request, 0.0, 1.0)
+        self.assertEqual(command[command.index("-user_agent") + 1], "UA/1")
+        self.assertIn("Origin: https://www.youtube.com", command[command.index("-headers") + 1])
+        self.assertNotIn("Referer", command[command.index("-headers") + 1])
 
     def test_ordinary_songs_never_get_hls_options(self):
         # An HLS demuxer option on a WebM/MP3 input makes ffmpeg stop with "Option not found".
@@ -157,7 +197,7 @@ class RefreshCooldownTests(TestCase):
                                       type=TrackType.Dynamic, extra_info={"videoId": "abc"})
         track._last_stream_fetch_at = time.monotonic() - fetched_ago
         service = SimpleNamespace(
-            _bridge=Mock(),
+            _client=Mock(),
             get=Mock(return_value=[Track(service="yt", url="https://fresh.test/a", name="x",
                                          type=TrackType.Default, extra_info={"videoId": "abc"})]),
         )
@@ -183,44 +223,6 @@ class RefreshCooldownTests(TestCase):
         track, service = self.make_track(fetched_ago=0.0)
         track._last_stream_fetch_at = 0.0
         self.assertEqual(self.refresh(track, service).call_count, 0)
-
-
-class PreWarmThreadTests(TestCase):
-    def make_bot(self, **services):
-        bot = object.__new__(Bot)
-        bot.service_manager = SimpleNamespace(services=services)
-        bot._pre_warm_thread = None
-        return bot
-
-    def service(self, warmed, enabled=True):
-        return SimpleNamespace(is_enabled=enabled, _is_warmed=warmed, _pre_warm=Mock())
-
-    def test_no_thread_is_created_when_every_service_is_warm(self):
-        bot = self.make_bot(yt=self.service(True), ytm=self.service(True))
-        with patch("bot.threading.Thread") as thread:
-            for _ in range(5):
-                bot._start_periodic_pre_warm()
-        thread.assert_not_called()
-
-    def test_a_service_that_is_not_warm_yet_gets_one_thread_at_a_time(self):
-        bot = self.make_bot(yt=self.service(True), ytm=self.service(False))
-        with patch("bot.threading.Thread") as thread:
-            thread.return_value.is_alive.return_value = True
-            bot._start_periodic_pre_warm()
-            bot._start_periodic_pre_warm()  # the first one is still running
-        self.assertEqual(thread.call_count, 1)
-        thread.return_value.start.assert_called_once_with()
-
-    def test_a_disabled_service_is_not_warmed_and_does_not_raise(self):
-        bot = self.make_bot(yt=self.service(False, enabled=False), ytm=self.service(True))
-        self.assertEqual(bot._services_needing_pre_warm(), [])
-
-    def test_the_cycle_only_warms_the_services_that_need_it(self):
-        warm, cold = self.service(True), self.service(False)
-        bot = self.make_bot(yt=warm, ytm=cold)
-        bot._perform_periodic_pre_warm()
-        warm._pre_warm.assert_not_called()
-        cold._pre_warm.assert_called_once_with()
 
 
 class AutoplayGateTests(TestCase):
@@ -285,6 +287,7 @@ class PlayerAutoplayTests(TestCase):
         player.mode = Mode.TrackList
         player.is_playlist = False
         player.autoplay_gate = Mock()
+        player._session_generation = 3
         service = SimpleNamespace(name="yt", _fetch_autoplay_sync=Mock())
         player.bot = SimpleNamespace(service_manager=SimpleNamespace(
             service=service, get_service_by_name=lambda name: service))
@@ -293,7 +296,12 @@ class PlayerAutoplayTests(TestCase):
     def test_few_tracks_left_ask_the_gate_instead_of_fetching(self):
         player, service = self.make_player(tracks=3, index=1)
         player._check_and_trigger_autoplay()
-        player.autoplay_gate.request.assert_called_once_with(service._fetch_autoplay_sync, "v01")
+        player.autoplay_gate.request.assert_called_once()
+        fetch, video_id = player.autoplay_gate.request.call_args.args
+        self.assertEqual(video_id, "v01")
+        # the request carries the playback session it was made for
+        self.assertEqual(fetch.func, service._fetch_autoplay_sync)
+        self.assertEqual(fetch.keywords, {"generation": player.autoplay_generation()})
         service._fetch_autoplay_sync.assert_not_called()
 
     def test_a_long_list_does_not_ask_at_all(self):

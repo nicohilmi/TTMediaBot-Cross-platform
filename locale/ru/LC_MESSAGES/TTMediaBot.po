@@ -1363,6 +1363,18 @@ msgstr "Неизвестное название"
 msgid "Unknown"
 msgstr "Неизвестно"
 
+#: bot/commands/__init__.py
+msgid "Cancelled."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "Preparing playback..."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "The bot is shutting down"
+msgstr ""
+
 #~ msgid "Cannot upload file to channel"
 #~ msgstr "Невозможно загрузить файл в канал"
 

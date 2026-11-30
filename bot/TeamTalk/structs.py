@@ -27,10 +27,7 @@ class Flags(Flag):
     MUX_AUDIO_FILE = TeamTalkPy.ClientFlags.CLIENT_MUX_AUDIOFILE
     CONNECTING = TeamTalkPy.ClientFlags.CLIENT_CONNECTING
     CONNECTED = TeamTalkPy.ClientFlags.CLIENT_CONNECTED
-    CONNECTION = TeamTalkPy.ClientFlags.CLIENT_CONNECTION = (
-        TeamTalkPy.ClientFlags.CLIENT_CONNECTING
-        or TeamTalkPy.ClientFlags.CLIENT_CONNECTED
-    )
+    CONNECTION = TeamTalkPy.ClientFlags.CLIENT_CONNECTION
     AUTHORIZED = TeamTalkPy.ClientFlags.CLIENT_AUTHORIZED
     STREAM_AUDIO = TeamTalkPy.ClientFlags.CLIENT_STREAM_AUDIO
     STREAM_VIDEO = TeamTalkPy.ClientFlags.CLIENT_STREAM_VIDEO

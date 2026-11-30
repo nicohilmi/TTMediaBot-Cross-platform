@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Check and install the two programs TTMediaBot needs from outside Python.
+"""Check and install the programs TTMediaBot needs from outside Python.
 
+* Deno: the JavaScript runtime yt-dlp needs to solve YouTube's player challenges (version 2.3.0
+  or newer). Looked for in the bot folder, next to the running Python and on PATH. When it is
+  missing it is installed with ``pip install deno`` (the same on every system; the program goes
+  next to this Python, where the bot finds it) or, when that fails, with winget, Chocolatey or
+  Scoop on Windows and Homebrew or pacman where those exist.
 * FFmpeg: looked for in the bot folder and on PATH. When it is missing it is
   installed through the system package manager (winget, Chocolatey or Scoop on
   Windows; apt, dnf, yum, pacman, zypper, apk, xbps or emerge on Linux; Homebrew
@@ -19,7 +24,8 @@ This file uses the standard library only, so it also runs before the Python
 requirements are installed. Every download of a "latest" version is read from the
 vendor's page at run time; nothing here pins an old release.
 
-    python tools/setup_deps.py all            # FFmpeg and the SDK
+    python tools/setup_deps.py all            # Deno, FFmpeg and the SDK
+    python tools/setup_deps.py deno           # only Deno
     python tools/setup_deps.py ffmpeg         # only FFmpeg
     python tools/setup_deps.py sdk --force    # fetch the SDK even if one is installed
     python tools/setup_deps.py all --check    # report only, install nothing
@@ -333,6 +339,120 @@ def setup_ffmpeg(bot_dir: Path, system: str, check_only: bool = False) -> bool:
             return True
     say("  Installing FFmpeg did not work.")
     say(ffmpeg_manual_help(system))
+    return False
+
+
+# --------------------------------------------------------------------- Deno
+
+DENO_MIN_VERSION = (2, 3, 0)  # the oldest Deno yt-dlp accepts
+_DENO_VERSION_RE = re.compile(r"deno\s+(\d+)\.(\d+)\.(\d+)")
+
+
+def deno_version(path: str) -> Optional[Tuple[int, int, int]]:
+    """The version of the Deno at ``path``, or None when it cannot be run."""
+    code, output = run_quiet([path, "--version"], timeout=15)
+    match = _DENO_VERSION_RE.search(output or "")
+    if code != 0 or not match:
+        return None
+    return int(match.group(1)), int(match.group(2)), int(match.group(3))
+
+
+def deno_names() -> Tuple[str, ...]:
+    return ("deno.exe",) if IS_WINDOWS else ("deno",)
+
+
+def windows_deno_locations() -> List[str]:
+    found: List[str] = []
+    local = os.environ.get("LOCALAPPDATA", "")
+    program_data = os.environ.get("ProgramData", "")
+    home = os.path.expanduser("~")
+    if local:
+        found.append(os.path.join(local, "Microsoft", "WinGet", "Links", "deno.exe"))
+    if program_data:
+        found.append(os.path.join(program_data, "chocolatey", "bin", "deno.exe"))
+    found.append(os.path.join(home, "scoop", "shims", "deno.exe"))
+    found.append(os.path.join(home, ".deno", "bin", "deno.exe"))
+    return found
+
+
+def find_deno(bot_dir: Path) -> Optional[Tuple[str, bool, Tuple[int, int, int]]]:
+    """Return (path, reachable_through_PATH, version) of a Deno that is new enough, or None.
+
+    The places match the ones the bot itself searches (bot/services/yt_dlp_client.py)."""
+    candidates: List[Tuple[str, bool]] = []
+    folders = [bot_dir, bot_dir / "deno", Path(os.path.dirname(os.path.abspath(sys.executable)))]
+    for folder in folders:
+        for name in deno_names():
+            candidates.append((str(folder / name), False))
+    on_path = shutil.which("deno")
+    if on_path:
+        candidates.append((on_path, True))
+    if IS_WINDOWS:
+        candidates.extend((path, False) for path in windows_deno_locations())
+    for path, reachable in candidates:
+        if not os.path.isfile(path):
+            continue
+        version = deno_version(path)
+        if version and version >= DENO_MIN_VERSION:
+            return path, reachable or shutil.which("deno") == path, version
+    return None
+
+
+def deno_install_plans(system: str) -> List[Plan]:
+    plans: List[Plan] = [("pip", [[sys.executable, "-m", "pip", "install", "--upgrade", "deno"]])]
+    if system == "windows":
+        plans.append(("winget", [["winget", "install", "--id", "DenoLand.Deno", "-e", "--accept-package-agreements", "--accept-source-agreements"]]))
+        if shutil.which("choco"):
+            plans.append(("Chocolatey", [["choco", "install", "deno", "-y"]]))
+        if shutil.which("scoop"):
+            plans.append(("Scoop", [["scoop", "install", "deno"]]))
+    elif system == "darwin":
+        if shutil.which("brew"):
+            plans.append(("Homebrew", [["brew", "install", "deno"]]))
+    elif shutil.which("pacman"):
+        plans.append(("pacman", [["pacman", "-S", "--noconfirm", "--needed", "deno"]]))
+    return plans
+
+
+def deno_manual_help(system: str) -> str:
+    return (
+        "  Install Deno 2.3.0 or newer by hand, then run this again:\n"
+        f'    "{sys.executable}" -m pip install deno\n'
+        "  or follow https://docs.deno.com/runtime/getting_started/installation/\n"
+        "  Without Deno yt-dlp cannot solve some YouTube challenges and playback may fail."
+    )
+
+
+def setup_deno(bot_dir: Path, system: str, check_only: bool = False) -> bool:
+    say("== Deno (JavaScript runtime for yt-dlp) ==")
+    found = find_deno(bot_dir)
+    if found:
+        path, on_path, version = found
+        say(f"  Deno {'.'.join(map(str, version))} found: {path}")
+        return True
+    say("  Deno 2.3.0 or newer was not found.")
+    if check_only:
+        say(deno_manual_help(system))
+        return False
+    for label, commands in deno_install_plans(system):
+        say(f"  Trying {label} ...")
+        for command in commands:
+            if system == "linux" and label != "pip":
+                command = with_privileges(command)
+                if command is None:
+                    say("  This needs administrator rights and sudo is not installed. Run this as root.")
+                    break
+            if not run_visible(command):
+                break
+        found = find_deno(bot_dir)
+        if found:
+            path, on_path, version = found
+            say(f"  Deno installed: {path}")
+            if not on_path:
+                say("  The bot finds it by itself; open a new terminal if you want to run 'deno' by hand.")
+            return True
+    say("  Installing Deno did not work.")
+    say(deno_manual_help(system))
     return False
 
 
@@ -1422,8 +1542,8 @@ def current_system() -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Check and install FFmpeg and the TeamTalk 5 SDK library.")
-    parser.add_argument("what", choices=("all", "ffmpeg", "sdk"), help="what to set up")
+    parser = argparse.ArgumentParser(description="Check and install Deno, FFmpeg and the TeamTalk 5 SDK library.")
+    parser.add_argument("what", choices=("all", "deno", "ffmpeg", "sdk"), help="what to set up")
     parser.add_argument("--bot-dir", default=str(Path(__file__).resolve().parent.parent), help="the bot folder")
     parser.add_argument("--force", action="store_true", help="download the SDK even if the newest one is installed")
     parser.add_argument("--check", action="store_true", help="only report, install nothing")
@@ -1437,6 +1557,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     bot_dir = Path(args.bot_dir).resolve()
     system, machine = current_system(), platform.machine()
     ok = True
+    if args.what in ("all", "deno"):
+        ok = setup_deno(bot_dir, system, check_only=args.check) and ok
     if args.what in ("all", "ffmpeg"):
         ok = setup_ffmpeg(bot_dir, system, check_only=args.check) and ok
     if args.what in ("all", "sdk"):

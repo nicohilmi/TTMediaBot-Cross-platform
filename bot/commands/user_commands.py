@@ -6,7 +6,7 @@ import zipfile
 from typing import List, Optional, TYPE_CHECKING
 
 from bot.ai import AIError, shorten, to_plain_text
-from bot.commands.command import Command
+from bot.commands.command import Command, PENDING_ADS, PENDING_DLP
 from bot.player.enums import Mode, State, TrackType
 from bot.TeamTalk.structs import User, UserRight
 from bot import errors, app_vars, utils
@@ -58,26 +58,29 @@ class PlayPauseCommand(Command):
                     lines.append(self.translator.translate("Use 'sl NUMBER' to select a track"))
                     return "\n".join(lines)
 
-                # Normal mode: request only 1 result and play immediately
+                # Normal mode: request only 1 result, then let a playback worker resolve its media
+                # link. This thread does not wait for yt-dlp; the song that plays now keeps playing
+                # until the new one is ready.
                 track_list = self.search_tracks(arg)
-                self.player.play(
+                if not track_list:
+                    return self.translator.translate("Nothing is found for your query")
+                request = self.player.playback_worker.submit(
                     track_list,
-                    timing_context={
+                    user=user,
+                    context={
                         "kind": "search",
                         "started_at": self._last_search_started_at,
                         "query": self._last_search_query,
                     },
+                    label=arg,
+                    on_committed=lambda request: self._playback_started(request, user, arg),
+                    on_failed=lambda request, error: self._playback_failed(user, error),
                 )
-                if self.config.general.send_channel_messages:
-                    self.send_message_async(
-                        self.translator.translate(
-                            "{nickname} requested {request}"
-                        ).format(nickname=user.nickname, request=arg),
-                        type=2,
+                if request is None:
+                    return self.translator.translate("Error: {}").format(
+                        self.translator.translate("The bot is shutting down")
                     )
-                return self.translator.translate("Playing {}").format(
-                    track_list[0].name
-                )
+                return self.translator.translate("Preparing playback...")
             except errors.NothingFoundError:
                 return self.translator.translate("Nothing is found for your query")
             except errors.ServiceError:
@@ -89,6 +92,29 @@ class PlayPauseCommand(Command):
                 self.player.pause()
             elif self.player.state == State.Paused:
                 self.player.play()
+
+    def _playback_started(self, request, user: User, query: str) -> None:
+        """Runs on the worker thread once the requested track really replaced the old one."""
+        if self.config.general.send_channel_messages:
+            self.ttclient.send_message(
+                self.translator.translate("{nickname} requested {request}").format(
+                    nickname=user.nickname, request=query
+                ),
+                type=2,
+            )
+        self.ttclient.send_message(
+            self.translator.translate("Playing {}").format(request.tracks[0].name), user
+        )
+
+    def _playback_failed(self, user: User, error: BaseException) -> None:
+        """Runs on the worker thread when the newest request could not be prepared."""
+        if isinstance(error, errors.NothingFoundError):
+            text = self.translator.translate("Nothing is found for your query")
+        elif isinstance(error, errors.ServiceError):
+            text = self.translator.translate("The selected service is currently unavailable")
+        else:
+            text = self.translator.translate("Error: {}").format(str(error) or error.__class__.__name__)
+        self.ttclient.send_message(text, user)
 
 
 class PlayUrlCommand(Command):
@@ -720,7 +746,7 @@ class DownloadPlaylistCommand(Command):
                 return self.translator.translate("Current progress: {}").format(status)
             
             # Set state to wait for link from this user
-            self.command_processor.pending_playlist_download[user.id] = True
+            self.command_processor.set_pending(user.id, PENDING_DLP)
             return self.translator.translate("Please send the link to the playlist or album.")
 
         self.run_async(self._process, arg, user)
@@ -1229,7 +1255,7 @@ class DownloadListCommand(Command):
 
         arg = arg.strip()
         if not arg:
-            self.command_processor.pending_ads_option[user.id] = True
+            self.command_processor.set_pending(user.id, PENDING_ADS)
             return self.translator.translate(
                 "How do you want to download these links?\n"
                 "1. Download individually (Normal)\n"

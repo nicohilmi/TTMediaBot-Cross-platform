@@ -4,6 +4,7 @@ import logging
 import time
 import threading
 from typing import Any, Dict, Callable, List, Optional, TYPE_CHECKING
+import functools
 import random
 
 from bot import errors, ffmpeg_locator
@@ -17,6 +18,7 @@ from bot.player.ffmpeg_engine import (
 )
 from bot.player.autoplay_gate import AUTOPLAY_REFILL_THRESHOLD, AutoplayGate
 from bot.player.track import Track
+from bot.player.playback_worker import PlaybackRequestWorker
 from bot.player.queue_manager import QueueManager
 
 
@@ -25,6 +27,8 @@ if TYPE_CHECKING:
 
 
 PREFETCH_DELAY_SECONDS = 0.05
+# At most this many recommended songs are added by one autoplay fetch.
+AUTOPLAY_MAX_TRACKS_PER_FETCH = 15
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/111.0.0.0 Safari/537.36"
@@ -111,6 +115,21 @@ class Player:
         self._prefetch_lock = threading.Lock()
         self._prefetch_timer_lock = threading.Lock()
         self._prefetch_timer: Optional[threading.Timer] = None
+        # Identity of the playback session: bumped whenever a new request replaces the track list
+        # (play with tracks, a track taken from the queue, stop). Work that was started for an
+        # older session (an autoplay fetch) carries the number it was made under and is dropped
+        # when it no longer matches. next / previous / refresh stay inside one session.
+        self._session_generation = 0
+        # Guards the track list and the generation: short critical sections, never held across
+        # network work (resolving a track), so neither stop() nor a merge waits for a resolve.
+        self._track_list_lock = threading.RLock()
+        # True once the current stream produced its first audio (the engine's playback-restart).
+        self._audio_started = False
+        # Newest playback request (see playback_worker): a request that is not the newest one when
+        # it is ready is dropped. Separate from _play_token, which counts started streams.
+        self._request_lock = threading.RLock()
+        self._request_generation = 0
+        self.playback_worker = PlaybackRequestWorker(self)
 
         self.queue: QueueManager = QueueManager()
         # One gate for every autoplay fetch (see bot/player/autoplay_gate.py).
@@ -127,6 +146,7 @@ class Player:
         logging.debug("Closing player")
         self._cancel_prefetch()
         self.autoplay_gate.cancel()
+        self.close_playback_worker()
         if self.state != State.Stopped:
             self.stop()
         self._engine.close()
@@ -139,26 +159,103 @@ class Player:
         is_playlist: Optional[bool] = None,
         timing_context: Optional[Dict[str, Any]] = None,
     ) -> None:
-        if tracks != None:
-            self.track_list = tracks
-            if is_playlist is not None:
-                self.is_playlist = is_playlist
-            else:
-                self.is_playlist = len(tracks) > 1
-            if not start_track_index and self.mode == Mode.Random:
-                self.shuffle(True)
-                self.track_index = self._index_list[0]
-                self.track = self.track_list[self.track_index]
-            else:
-                self.track_index = start_track_index if start_track_index else 0
-                self.track = tracks[self.track_index]
-            self._pending_playback_context = timing_context or {}
-            self._requested_track = self.track
-            self._play(self.track.url)
+        if tracks is not None:
+            # A direct play is the newest request: a ``p`` request still being resolved is stale now.
+            self.invalidate_playback_requests()
+            self._start_tracks(tracks, start_track_index, is_playlist, timing_context)
         else:
             self._engine.resume()
         self._engine.volume = self.volume
         self.state = State.Playing
+
+    def _start_tracks(
+        self,
+        tracks: List[Track],
+        start_track_index: Optional[int],
+        is_playlist: Optional[bool],
+        timing_context: Optional[Dict[str, Any]],
+    ) -> None:
+        # ``start_track_index`` None means "not given"; 0 is the first track.
+        with self._track_list_lock:
+            if start_track_index is not None:
+                # An index outside the list raises IndexError before anything is changed.
+                chosen = tracks[start_track_index]
+                new_index = (
+                    start_track_index
+                    if start_track_index >= 0
+                    else len(tracks) + start_track_index
+                )
+                shuffle_now = False
+            elif self.mode == Mode.Random:
+                if not tracks:
+                    raise IndexError("the track list is empty")
+                chosen, new_index, shuffle_now = None, 0, True
+            else:
+                chosen = tracks[0]
+                new_index = 0
+                shuffle_now = False
+            self.track_list = tracks
+            self.is_playlist = is_playlist if is_playlist is not None else len(tracks) > 1
+            if shuffle_now:
+                self.shuffle(True)
+                new_index = self._index_list[0]
+                chosen = tracks[new_index]
+            self.track_index = new_index
+            self.track = chosen
+            self._begin_session()
+            track = self.track
+        self._pending_playback_context = timing_context or {}
+        self._requested_track = track
+        self._play(track.url)
+
+    # ------------------------------------------------------- asynchronous playback requests
+    def new_playback_request_id(self) -> int:
+        """Register a new playback request: it is the newest from now on, older ones are stale."""
+        with self._request_lock:
+            self._request_generation += 1
+            return self._request_generation
+
+    def invalidate_playback_requests(self) -> None:
+        """Whatever request is still being resolved will not be played (a direct play or a stop
+        happened after it)."""
+        with self._request_lock:
+            self._request_generation += 1
+
+    def is_current_playback_request(self, request_id: int) -> bool:
+        return request_id == self._request_generation
+
+    def commit_playback_request(
+        self,
+        request_id: int,
+        tracks: List[Track],
+        timing_context: Optional[Dict[str, Any]] = None,
+    ) -> bool:
+        """Switch to ``tracks`` if ``request_id`` is still the newest request. Returns False,
+        having changed nothing, when it is not. The links must be resolved already: nothing slow
+        runs while the lock is held, and the old song plays until the new stream replaces it."""
+        with self._request_lock:
+            if request_id != self._request_generation:
+                return False
+            self._start_tracks(tracks, None, None, timing_context)
+            self._engine.volume = self.volume
+            self.state = State.Playing
+            return True
+
+    def close_playback_worker(self) -> None:
+        worker = getattr(self, "playback_worker", None)
+        if worker is not None:
+            worker.close()
+            self.invalidate_playback_requests()
+
+    def _begin_session(self) -> None:
+        """A new playback request replaced the list: whatever was asked for the old one is stale.
+        The caller holds ``_track_list_lock``."""
+        self._session_generation += 1
+        self.autoplay_gate.cancel()
+
+    def autoplay_generation(self) -> int:
+        """The number of the playback session that is current now (see ``_session_generation``)."""
+        return self._session_generation
 
     def pause(self) -> None:
         self.state = State.Paused
@@ -181,13 +278,16 @@ class Player:
                 self._fading_out = False
             if outcome == FADE_SUPERSEDED:
                 return
+        self.invalidate_playback_requests()
         self._cancel_prefetch()
         self.state = State.Stopped
         self._engine.stop()
-        self.track_list = []
-        self.track = Track()
-        self.track_index = -1
-        self.is_playlist = False
+        with self._track_list_lock:
+            self.track_list = []
+            self.track = Track()
+            self.track_index = -1
+            self.is_playlist = False
+            self._begin_session()
 
     def _play(
         self,
@@ -198,6 +298,7 @@ class Player:
     ) -> None:
         trace = self._start_playback_trace()
         self._refresh_in_progress = is_refresh
+        self._audio_started = False
         if not is_refresh:
             self._play_token = getattr(self, "_play_token", 0) + 1
         if save_to_recents:
@@ -210,7 +311,7 @@ class Player:
             except Exception as e:
                 logging.debug(f"[Player] Failed to save recents: {e}")
 
-        # Per-track HTTP headers (e.g. from the YouTube bridge); the User-Agent
+        # Per-track HTTP headers (e.g. from yt-dlp); the User-Agent
         # is passed separately because FFmpeg has a dedicated option for it.
         extra_info = getattr(self.track, "extra_info", None) or {}
         headers = extra_info.get("http_headers", {}) or {}
@@ -218,7 +319,7 @@ class Player:
         other_headers = {
             key: value for key, value in headers.items() if key.lower() != "user-agent"
         }
-        # A broadcast from the YouTube bridge is an HLS playlist and says so (format "hls"); the
+        # A broadcast from yt-dlp is an HLS playlist and says so (format "hls"); the
         # engine then adds the HLS-only ffmpeg options. Everything else is judged by its link.
         play_options: Dict[str, Any] = {}
         if (
@@ -234,7 +335,8 @@ class Player:
             **play_options,
         )
         self._log_playback_timing("ffmpeg_play_submitted", trace)
-        self._schedule_prefetch()
+        # No prefetch and no autoplay here: both start from the engine's playback-restart event,
+        # once this stream really produces audio (see _on_engine_event).
 
     def _schedule_prefetch(self) -> None:
         with self._prefetch_timer_lock:
@@ -314,6 +416,11 @@ class Player:
                 self._refresh_in_progress = False
             else:
                 self.track._stream_refresh_attempted = False
+            # The main track is audible now: only from here the next track is prefetched and
+            # the autoplay list is refilled, so neither competes with its first seconds.
+            self._audio_started = True
+            self._check_and_trigger_autoplay()
+            self._schedule_prefetch()
 
     def _sync_index_list(self) -> None:
         if self.mode == Mode.Random:
@@ -331,6 +438,9 @@ class Player:
             return
         started_at = time.perf_counter()
         try:
+            if not getattr(self, "_audio_started", True):
+                logging.info("[PlaybackTiming] next_track_prefetch_skipped reason=audio_not_started")
+                return
             # Se há faixa na fila, ela será a próxima — prefetch dela
             next_from_queue = self.queue.peek_next()
             if next_from_queue is not None:
@@ -395,9 +505,11 @@ class Player:
             return False
 
         logging.info(f"Playing from queue: {next_track.name}")
-        self.track_list = [next_track]
-        self.track_index = 0
-        self.track = next_track
+        with self._track_list_lock:
+            self.track_list = [next_track]
+            self.track_index = 0
+            self.track = next_track
+            self._begin_session()
         self._set_next_playback_context(started_at)
         self._play(next_track.url)
         self.state = State.Playing
@@ -419,10 +531,37 @@ class Player:
                 return url.split("/")[-1].split("?")[0]
         return None
 
+    @staticmethod
+    def _is_live_track(track: Optional[Track]) -> bool:
+        """A live broadcast of any service: it has no "next song" to be recommended after."""
+        if track is None:
+            return False
+        if getattr(track, "type", None) == TrackType.Live:
+            return True
+        return bool((getattr(track, "extra_info", None) or {}).get("is_live"))
+
+    def _autoplay_blocked_reason(self) -> str:
+        """Why recommendations must not be added to the current list now ("" when they may).
+
+        Autoplay only completes a list of ONE requested song. It never applies to an explicit
+        playlist, to the single / repeat-one modes, or to a live broadcast.
+        """
+        if not self.track_list:
+            return "empty_list"
+        if self.mode == Mode.SingleTrack:
+            return "single_track_mode"
+        if self.mode == Mode.RepeatTrack:
+            return "repeat_track_mode"
+        if self.is_playlist:
+            return "playlist"
+        if self._is_live_track(self.track):
+            return "live"
+        return ""
+
     def autoplay_needed(self) -> bool:
         """True when a recommendation fetch would help: autoplay applies to this list and few
         songs are left after the current one. Also asked again just before a fetch runs."""
-        if not self.track_list or self.mode == Mode.SingleTrack or self.is_playlist:
+        if self._autoplay_blocked_reason():
             return False
         return len(self.track_list) - 1 - self.track_index <= AUTOPLAY_REFILL_THRESHOLD
 
@@ -433,10 +572,14 @@ class Player:
         requests (skipping n, n, n) into a single fetch for the last track, runs it on its own
         thread, and drops it when the list has been refilled meanwhile. Without it every skip
         started a fetch for another video and the list grew from 16 to 76 songs.
+
+        The request is made for the playback session that is current now; its result is merged
+        only while that session is still the current one (see ``add_autoplay_tracks``).
         """
         try:
             if not self.autoplay_needed():
                 return
+            generation = self.autoplay_generation()
             candidates = []
             if self.track:
                 candidates.append(self.track)
@@ -451,15 +594,88 @@ class Player:
                     service = self.bot.service_manager.get_service_by_name(service_name)
                     fetch = getattr(service, "_fetch_autoplay_sync", None)
                     if fetch is not None:
-                        self.autoplay_gate.request(fetch, target_id)
+                        self.autoplay_gate.request(
+                            functools.partial(fetch, generation=generation), target_id
+                        )
                         break
         except Exception as e:
             logging.debug(f"[Player] Autoplay check trigger error: {e}")
 
+    def add_autoplay_tracks(
+        self, tracks: List[Track], trigger_video_id: str, generation: int
+    ) -> int:
+        """Add recommended ``tracks`` to the list, atomically. Returns how many were added.
+
+        The only place where recommendations enter the track list. Services fetch them (slow,
+        no lock held) and hand them over here; everything that decides whether they still belong
+        is checked under one lock, at the moment of the merge:
+
+        * the playback session is the one the request was made for (``generation``);
+        * autoplay still applies (mode, not a playlist, not a live broadcast);
+        * the video that triggered the request is still part of the list;
+        * the list still needs songs (it may have been refilled meanwhile);
+        * a song already in the list (or just played) is not added again.
+
+        A result that fails a check is dropped whole and logged.
+        """
+        with self._track_list_lock:
+            if generation != self._session_generation:
+                return self._autoplay_discarded("stale_session", trigger_video_id, len(tracks))
+            reason = self._autoplay_blocked_reason()
+            if reason:
+                return self._autoplay_discarded(reason, trigger_video_id, len(tracks))
+            list_ids = {self._get_track_video_id(t) for t in self.track_list}
+            if str(trigger_video_id) not in list_ids:
+                return self._autoplay_discarded("trigger_not_in_list", trigger_video_id, len(tracks))
+            if not self.autoplay_needed():
+                return self._autoplay_discarded("list_not_empty_enough", trigger_video_id, len(tracks))
+            first_recent = max(0, self.track_index - 15)
+            known = {
+                self._get_track_video_id(t) for t in self.track_list[first_recent:]
+            }
+            known.add(str(trigger_video_id))
+            known.discard(None)
+            added: List[Track] = []
+            for candidate in tracks:
+                candidate_id = self._get_track_video_id(candidate)
+                if not candidate_id or candidate_id in known:
+                    continue
+                known.add(candidate_id)
+                added.append(candidate)
+                if len(added) >= AUTOPLAY_MAX_TRACKS_PER_FETCH:
+                    break
+            if not added:
+                logging.info(
+                    f"[Autoplay] autoplay_merge_empty trigger={trigger_video_id} "
+                    f"offered={len(tracks)} reason=no_new_unique_tracks"
+                )
+                return 0
+            had_next = self.track_index + 1 < len(self.track_list)
+            self.track_list.extend(added)
+            total = len(self.track_list)
+            audible = self._audio_started
+        logging.info(
+            f"[Autoplay] autoplay_merged trigger={trigger_video_id} added={len(added)} total={total}"
+        )
+        if audible and not had_next:
+            # The song that is playing had no next one; now it has. This is not a prefetch
+            # started by the merge before audio: the main track is already audible.
+            self._schedule_prefetch()
+        return len(added)
+
+    @staticmethod
+    def _autoplay_discarded(reason: str, trigger_video_id: str, offered: int) -> int:
+        logging.info(
+            f"[Autoplay] autoplay_merge_discarded reason={reason} "
+            f"trigger={trigger_video_id} offered={offered}"
+        )
+        return 0
+
     def _replenish_autoplay_sync(self) -> bool:
         try:
-            if not self.track_list or self.mode == Mode.SingleTrack or self.is_playlist:
+            if self._autoplay_blocked_reason():
                 return False
+            generation = self.autoplay_generation()
             candidates = []
             if self.track:
                 candidates.append(self.track)
@@ -473,7 +689,7 @@ class Player:
                     service_name = getattr(cand, "service", None) or self.bot.service_manager.service.name
                     service = self.bot.service_manager.get_service_by_name(service_name)
                     if hasattr(service, "_fetch_autoplay_sync"):
-                        if service._fetch_autoplay_sync(target_id):
+                        if service._fetch_autoplay_sync(target_id, generation=generation):
                             return True
         except Exception as e:
             logging.warning(f"[Player] Sync autoplay replenishment error: {e}")
@@ -560,6 +776,19 @@ class Player:
         )
 
     def previous(self) -> None:
+        # Serialised with next(): both change track_index, and they run on different threads
+        # (the command thread and the engine's end-of-track callback).
+        with self._navigation_lock:
+            self._previous_locked()
+
+    def _previous_locked(self) -> None:
+        """The body of previous(); the caller holds ``_navigation_lock``.
+
+        Mode.RepeatTrack only decides what happens when a track ENDS by itself (it is played
+        again). A manual previous (and next) still moves to the neighbouring track, so in that
+        mode ``previous`` on the first track raises NoPreviousTrackError like in the normal mode;
+        Mode.RepeatTrackList wraps around to the last track instead.
+        """
         track_index = self.track_index
         if len(self.track_list) > 0:
             if self.mode == Mode.Random:
@@ -594,7 +823,6 @@ class Player:
             try:
                 self._play(self.track.url)
                 self.state = State.Playing
-                self._check_and_trigger_autoplay()
             except errors.ServiceError as e:
                 logging.warning(f"[Player] Track '{self.track.name}' is unplayable ({e}). Auto-skipping to next track...")
                 if self.mode != Mode.SingleTrack and len(self.track_list) > index + 1:
@@ -765,8 +993,8 @@ class Player:
         )
         token = getattr(self, "_play_token", 0)
         # Always on a thread of its own, even with no delay: this method is reached from the
-        # FFmpegPump thread, and refresh_stream() asks the Node.js bridge, which can take up to
-        # its 30 s read timeout. A Timer is a thread, so a delay of 0 starts one at once.
+        # FFmpegPump thread, and refresh_stream() asks yt-dlp, which can take several
+        # seconds. A Timer is a thread, so a delay of 0 starts one at once.
         timer = threading.Timer(
             max(delay, 0.0), self._run_stream_retry, args=(track, resume_at, token)
         )
@@ -785,7 +1013,7 @@ class Player:
     def _run_stream_retry(self, track: Track, resume_at: float, token: int) -> None:
         """Fetch a fresh link and play it again. Runs on a worker thread, never on FFmpegPump.
 
-        The bridge call can take a long time, so the user may have played, stopped or skipped
+        The yt-dlp call can take a long time, so the user may have played, stopped or skipped
         meanwhile: the track and play token are checked again before anything is done with the
         result. A failure is final (no further automatic attempt): the chat is told and playback
         stops (or, for a song that follows another one, moves on).

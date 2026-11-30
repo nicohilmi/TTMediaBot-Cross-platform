@@ -5,6 +5,7 @@ import tempfile
 import threading
 import time
 from unittest import TestCase, skipUnless
+from unittest.mock import Mock
 
 from bot import ffmpeg_locator
 from bot.player import Player, ffmpeg_engine as fe
@@ -205,6 +206,11 @@ def make_player(engine, state=State.Playing):
     player.state = state
     player._fading_out = False
     player._cancel_prefetch = lambda: None
+    player._track_list_lock = threading.RLock()
+    player._session_generation = 0
+    player._request_lock = threading.RLock()
+    player._request_generation = 0
+    player.autoplay_gate = Mock()
     player.track_list = ["a", "b"]
     player.track = "a"
     player.track_index = 0

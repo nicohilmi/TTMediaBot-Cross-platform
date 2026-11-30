@@ -1378,6 +1378,18 @@ msgstr "Ismeretlen cím"
 msgid "Unknown"
 msgstr "Ismeretlen"
 
+#: bot/commands/__init__.py
+msgid "Cancelled."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "Preparing playback..."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "The bot is shutting down"
+msgstr ""
+
 #~ msgid "Cannot upload file to channel"
 #~ msgstr "Ezt a fájlt nem lehet feltölteni"
 

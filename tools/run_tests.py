@@ -9,9 +9,9 @@
 
 What it runs:
 
-* every test in ``tests/`` (``unittest``), including the ones in ``tests/deployment``;
-* the Node tests of the YouTube bridge (``node --test`` in ``youtube_bridge/``), when
-  Node.js is installed.
+* every test in ``tests/`` (``unittest``), including the ones in ``tests/deployment``.
+
+Node.js is not needed to run the tests.
 
 No test needs the internet, a TeamTalk server or the native TeamTalk library: the tests
 import the bot with a stand-in for ``TeamTalk5.dll`` (see ``tests/__init__.py``; set
@@ -25,8 +25,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import shutil
-import subprocess
 import sys
 import time
 import unittest
@@ -47,6 +45,9 @@ REQUIRED_PACKAGES = (
     ("google.genai", "google-genai"),
     ("pyshorteners", "pyshorteners"),
     ("babel", "babel"),
+    ("yt_dlp", "yt-dlp"),
+    ("py_yt", "py-yt-search"),
+    ("ytmusicapi", "ytmusicapi"),
 )
 
 
@@ -113,45 +114,11 @@ def _filter(suite: unittest.TestSuite, text: str) -> unittest.TestSuite:
     return kept
 
 
-def run_node_tests(
-    run: Callable[..., "subprocess.CompletedProcess[str]"] = subprocess.run,
-    which: Callable[[str], Optional[str]] = shutil.which,
-) -> Tuple[Optional[bool], str]:
-    """The Node tests of the YouTube bridge. (None, reason) when Node.js is not installed."""
-    node = which("node")
-    if not node:
-        return None, "Node.js was not found; the YouTube bridge tests were not run"
-    try:
-        result = run(
-            [node, "--test"],
-            cwd=str(ROOT / "youtube_bridge"),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            encoding="utf-8",
-            errors="replace",
-            timeout=300,
-        )
-    except (OSError, subprocess.SubprocessError) as error:
-        return False, f"node could not run the tests: {error}"
-    # Node prints "# tests 5" (TAP) or "ℹ tests 5" (the spec reporter of newer Node versions).
-    counts = {}
-    for line in (result.stdout or "").splitlines():
-        parts = line.strip().lstrip("#ℹ").split()
-        if len(parts) == 2 and parts[0] in ("tests", "pass", "fail") and parts[1].isdigit():
-            counts[parts[0]] = parts[1]
-    summary = "{} tests, {} failed".format(counts.get("tests", "?"), counts.get("fail", "?"))
-    if result.returncode != 0:
-        print(result.stdout)
-    return result.returncode == 0, summary
-
-
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Run every test of TTMediaBot.")
     parser.add_argument("-v", "--verbose", action="store_true", help="one line per test")
     parser.add_argument("-f", "--failfast", action="store_true", help="stop at the first failure")
     parser.add_argument("-k", dest="pattern", help="only tests whose name contains this text")
-    parser.add_argument("--no-node", action="store_true", help="do not run the YouTube bridge (Node.js) tests")
     args = parser.parse_args(argv)
 
     if str(ROOT) not in sys.path:
@@ -174,20 +141,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(" paths on purpose; only the result at the end counts.)")
     python_ok, python_summary = run_python_tests(2 if args.verbose else 1, args.failfast, args.pattern)
 
-    node_ok: Optional[bool] = None
-    node_summary = "not run (--no-node)"
-    if not args.no_node and not args.pattern:
-        print("\n== YouTube bridge tests (Node.js) ==")
-        node_ok, node_summary = run_node_tests()
-
     print("\n" + "=" * 62)
     print(f"  Python tests : {'PASSED' if python_ok else 'FAILED'}  ({python_summary})")
-    if node_ok is None:
-        print(f"  Node tests   : skipped  ({node_summary})")
-    else:
-        print(f"  Node tests   : {'PASSED' if node_ok else 'FAILED'}  ({node_summary})")
     print(f"  Time         : {time.time() - started:.1f} s")
-    ok = python_ok and node_ok is not False
+    ok = python_ok
     print("  RESULT       : " + ("ALL TESTS PASSED - it is safe to commit." if ok else "TESTS FAILED - do not commit yet."))
     print("=" * 62)
     return 0 if ok else 1

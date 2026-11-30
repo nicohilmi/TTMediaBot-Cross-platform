@@ -21,9 +21,9 @@ class TrackRefreshTests(TestCase):
         track.type = TrackType.Default
         track._is_fetched = True
 
-        bridge = Mock()
+        client = Mock()
         service = SimpleNamespace(
-            _bridge=bridge,
+            _client=client,
             get=Mock(return_value=[Track(
                 service="ytm",
                 url="https://fresh.test/audio",
@@ -37,7 +37,7 @@ class TrackRefreshTests(TestCase):
             refreshed = track.refresh_stream()
 
         self.assertEqual(refreshed, "https://fresh.test/audio")
-        bridge.invalidate.assert_called_once_with(
+        client.invalidate.assert_called_once_with(
             video_id="48Lrud3Bxpc", url=""
         )
         service.get.assert_called_once()

@@ -4,6 +4,41 @@ All notable updates to this fork are documented here, in reverse chronological o
 
 ---
 
+## 🔧 Unreleased — Audit-driven stabilization and performance (code version 4.2.3, yt-dlp backend)
+
+The minimum Python version of the yt-dlp backend is **3.11** (3.11 to 3.15 are targeted; `yt-dlp` needs 3.11). Earlier entries below that mention Python 3.10 describe the versions that supported it and are kept as history.
+
+### 🐛 Fixed
+- **Live HLS did not start.** `-reconnect_at_eof 1` is removed from the HLS input. It is an HTTP protocol option that turns the normal end of an HTTP response into an error to reconnect from; the response that carries an `.m3u8` manifest ends normally after the manifest, and the HLS demuxer re-requests the manifest by itself, so FFmpeg kept reconnecting on the manifest and never reached the segments. The demuxer options (`extension_picky`, `allowed_extensions`, `allowed_segment_extensions`) stay, only for YouTube / GoogleVideo HLS and only when the FFmpeg build lists them; MP3, WebM and radio inputs never get them.
+- **Four false "late frames" at the start of every track.** The pump measured the first frames against a schedule that started 120 ms before the timeline (`SINK_LEAD_SECONDS`). The schedule now starts at the moment the timeline starts: the frames of the intended lead are due at once and are no longer reported late, then one frame is due every 20 ms. The constants (lead 0.12 s, frame 0.02 s, threshold 0.06 s) are unchanged, a real delay above the threshold is still counted, and a reset after a pause, an underrun, an empty buffer or a timeline lost by more than 0.5 s starts a new timeline without false late frames.
+- **FFmpeg network notices were all WARNING.** A reconnect that FFmpeg announces (`Will reconnect ...`, `-10054`, `error in the pull function`, a 5xx that is being retried) is now DEBUG and summed up at the end of the stream; HTTP 401/403/404, other HTTP refusals that are not retried, a failed reconnect, an FFmpeg exit with an error and the start watchdog stay WARNING. Links, cookies and credentials are removed from these log lines and from the error text.
+- **`Player.play()` treated index 0 as "no index".** `start_track_index=0` in Random mode (recents and favorites number 1) shuffled instead of playing the first track. `None` is "not given", 0 is the first track. An index outside the list no longer replaces the track list before failing.
+- **`Player.previous()` was not serialised with `next()`.** It now takes `_navigation_lock` (wrapper plus `_previous_locked`). A manual previous / next in `Mode.RepeatTrack` moves to the neighbouring track; the mode only repeats a track that ends by itself.
+- **`music.youtube.com` always went to `yt`.** `Streamer.get` ignores disabled services, sends `music.youtube.com` to `ytm` when it is enabled, otherwise tries the default service first and the other enabled one next, and says so when every matching service is disabled. Non-YouTube links are unchanged. `ytm` no longer treats a channel's live page (`/@name/live`) as a playlist.
+- **Autoplay for live streams, and autoplay results of an old session.** No recommendations for a live broadcast, an explicit playlist, `Mode.SingleTrack` or `Mode.RepeatTrack`. A recommendation request carries the playback session it was made for; its result is dropped when another track list was started meanwhile, when the trigger song is no longer in the list, or when the list was refilled, and duplicates are never added. The merge is one atomic `Player.add_autoplay_tracks`; the services no longer call `track_list.extend`.
+- **Autoplay and prefetch started too early.** They no longer start from `search` / `get` / the merge; they start from the engine's playback-restart event, once the track produces audio. (A merge that gives an audible song its first next track still prefetches that track.)
+- **Downloads of a dynamic track had no extension** (`ldd`, `ads` option 1, `dlp`): the file name was built before the track was resolved. The track is resolved first, the name always has an extension, and a failed resolve is reported to the requester instead of ending silently.
+- **`dlp` and `ads` waited for the next message forever.** The pending state now holds the command, the user and a `time.monotonic()` time; it expires after 120 s, `/c` (and `c` while a request is pending) cancels it, an expired request does not swallow the next message (it is handled as a command), and the state is protected by a lock. `c` without a pending request is still the select-track command. `PathNotFoundError` and `IncorrectProtocolError` carry a message instead of an empty string.
+- **Queued tasks were dropped silently.** `TaskProcessor` compared the command id of a task with the current command, so `v 50` or `s` after `ldd` / `ads` / `qa` / `sl` discarded the task. A task now runs to its end; only an explicit `Task.cancel()` before it starts, or the shutdown of the processor, cancels it, and queued / started / completed / cancelled / failed are logged.
+- **`Flags.CONNECTION`** was `CONNECTING or CONNECTED` (= `CONNECTING`) in the wrapper and in the vendored `TeamTalk5.py`, and the wrapper overwrote the vendored value. It is `CONNECTING | CONNECTED` (`0x6000`) in both.
+
+### ⚡ Performance and diagnostics
+- **`p QUERY` no longer holds the command thread during the yt-dlp extraction.** The command searches, replies `Preparing playback...` and hands the first result to a playback worker (`bot/player/playback_worker.py`, at most 3 resolves at once). The player is changed only when the link is ready and the request is still the newest one; the song that plays keeps playing until then, a request replaced by a newer one (or by `s` / a direct play) is discarded without a message, and a failure of the newest request is sent to the user who asked. An extraction that already runs cannot be interrupted: it finishes and its result is thrown away. Phases are logged as `playback_request_accepted`, `playback_worker_started`, `playback_resolve_started`, `playback_resolve_completed`, `playback_commit`, `playback_stale_discarded`, `playback_failed`. Search-results mode (`sr`) is unchanged.
+- **YouTube search keeps one asyncio event loop and one `py-yt-search` session** on a background thread (`asyncio.run_coroutine_threadsafe`) instead of `asyncio.run()` and closing the session for every search; searches may overlap; the session is closed and the thread joined in `Bot.close()`; a search after the shutdown raises a clear service error. The timing of worker start, queueing, request, parsing and total is logged (`[SearchTiming]`). No latency is promised: it was not measured against real YouTube.
+- **Pump diagnostics:** the pump keeps cheap counters that separate underruns (no decoded audio), timeline lag (late frames) and sink blocking (slow `sink.write`): queue depth and peak, waits for decoded audio, write durations, the longest gap between writes and the number of timeline resets by reason. They are added to the late-frame and stall log lines and to the stall summary; nothing is logged per frame. Nothing in them says that Deno or yt-dlp is the cause of a lag.
+
+### 📦 Dependencies and Docker
+- `requirements.txt` lists `httpx[http2]>=0.28.1` and `deno>=2.3.0`; the Dockerfile installs the Python dependencies only from `requirements.txt` (no second `httpx` / `deno` install, one refresh stage controlled by `CACHEBUST`). `google-genai` stays at `>=2.16.0,<3`; `yt-dlp` is unchanged.
+
+### 📚 Docs
+- `README.md` / `README_WINDOWS.md`: Python 3.11 or newer; the cookie file is for `yt-dlp` only and the YouTube Music client is created without a login; autoplay is not personalised by `cookies.txt`; no shared YouTube service is started any more; `yt-dlp` does its own playlist pagination; the `sound_devices` troubleshooting step is replaced; `ytm` is the better default for users who mostly search music (the default is not changed).
+- The unfilled author placeholders of the old Windows Port entries are removed from this file (no author name was invented).
+
+### ✅ Tests
+- New: `test_ffmpeg_pump_timing.py`, `test_ffmpeg_network_logging.py`, `test_player_navigation.py`, `test_autoplay_generation.py`, `test_youtube_services.py`, `test_async_playback.py`, `test_search_worker.py`, `test_streamer_routing.py`, `test_task_processor.py`, `test_pending_requests.py`, `test_uploaders.py`, `test_teamtalk_flags.py`. `test_autoplay_race.py` now proves the duplicate guard in the player (the old "race is real without the service lock" test no longer applies).
+
+---
+
 ## 🔧 Version 4.1.2 — Bug hunt, TeamTalk SDK 5.23a installer and Python 3.15 *(10/16/2026)*
 
 The version number stays 4.1.2: no command or option was added or removed.
@@ -686,8 +721,6 @@ The version number stays 4.1.2: no command or option was added or removed.
 
 ## 🪟 Windows Port — Logging Overhaul *(10/08/2026)*
 
-> **Maintained by:** [YOUR NAME] — [YOUR GITHUB URL]
->
 > This section is appended at the **bottom** on purpose. This port follows the Linux upstream (`JoaoDEVWHADS/TTMediaBot`), which adds its own entries at the top, so pulling a new upstream release never conflicts with the entries below.
 
 ### 🐛 Fixed: `TTMediaBot.log` Stayed Empty While Errors Went to the Console
@@ -713,8 +746,6 @@ The version number stays 4.1.2: no command or option was added or removed.
 
 ## 🪟 Windows Port — Autoplay Isolation Fix *(10/08/2026)*
 
-> **Maintained by:** [YOUR NAME] — [YOUR GITHUB URL]
-
 ### 🐛 Fixed: `n` Played YouTube (`yt`) Tracks While YouTube Music (`ytm`) Was Active
 - **🔎 Root cause:** `YtService._pre_warm()` warmed the bridge with `self.search("test", limit=1)`. `YtService.search()` starts an autoplay fetch whenever it returns exactly one result, so the pre-warm of the *YT* service fetched recommendations for the throw-away "test" video. That fetch runs in a background thread and finished a few hundred milliseconds after the first `p QUERY` (log: `[YT] Fetching continuous recommendations for 6TWJaFD6R2s` at 10:32:43, `[YT] Adding 15 continuous recommendations … (total: 16)` at 10:32:44). It appended 15 `yt` tracks to the single shared `Player.track_list` of the `ytm` track that had just started, and the YTM recommendations were appended *after* them (`total: 31`). `n` walks that list in order, so it played the `yt` tracks first. The same could happen later whenever a failed pre-warm was retried by the periodic pre-warm.
 - **🛡️ Guarded append:** Both services now hand their recommendations to the new `Player.add_autoplay_tracks()` instead of calling `track_list.extend()` themselves. Recommendations are accepted only while the seed video (the track they were fetched for) from the *same service* is still part of the current `track_list`; otherwise they are discarded and logged (`[Autoplay] Discarded …`). This also covers a stale fetch of a previous song finishing after a new `p QUERY`.
@@ -733,8 +764,6 @@ The version number stays 4.1.2: no command or option was added or removed.
 
 ## 🪟 Windows Port — YouTube 403 Forbidden Protection *(10/08/2026)*
 
-> **Maintained by:** [YOUR NAME] — [YOUR GITHUB URL]
-
 ### 🐛 Fixed: Every YouTube Stream Ended With `HTTP error 403 Forbidden`, and the Bot Skipped Through the Whole List
 - **🔎 Symptom:** after `p QUERY` every `googlevideo.com` URL was refused (`[FFmpeg] Playback ended with an error … HTTP error 403 Forbidden`). The one allowed stream refresh failed too, so the bot jumped to the next track, which failed again, and went through about 65 tracks in 20 seconds. All failing URLs carry `c=MWEB`.
 - **🔎 Most likely cause:** the bridge resolves streams with the MWEB client, and for that client YouTube requires a *PO token* on the media URL (yt-dlp's PO Token Guide lists `mweb` as needing a GVS PO token; YouTube.js only appends `pot=` to the URL when it was given a token). The bridge asks a PO token provider (the bgutil HTTP server on `127.0.0.1:4416`). On Linux/Docker `youtube_services.sh` starts it; **on Windows nothing ever started it**, so the bridge logged `POT provider unavailable` only in `youtube_bridge.log` and handed FFmpeg URLs without a token. YouTube rolls this enforcement out gradually, which is why the same setup could play earlier the same day. A missing token is not the only possible reason for a 403 (a PO token is not a guarantee), so the provider's presence is now reported in `TTMediaBot.log`.
@@ -752,8 +781,6 @@ The version number stays 4.1.2: no command or option was added or removed.
 
 ## 🪟 Windows Port — YTM Recommendations Stay Music-Only *(10/08/2026)*
 
-> **Maintained by:** [YOUR NAME] — [YOUR GITHUB URL]
-
 ### 🐛 Fixed: `n` on YouTube Music Played Ordinary YouTube Uploads
 - **🔎 Cause:** YouTube Music's Up Next (the source of `ytm` autoplay) also lists regular YouTube videos such as covers and fan uploads. The bot queued them as `ytm` tracks, so `n` jumped from the music catalogue to "… | Cover by PI7U" uploads. Catalogue songs always carry an artist credit; these uploads only have a channel name.
 - **🛡️ Fix:** `YtmService` keeps only recommendations that carry an artist credit (`YtmService._only_music_entries`). If that would leave nothing, the unfiltered list is used so autoplay never runs dry. Dropped items are logged as `[YTM] Dropped N non-music uploads from recommendations`.
@@ -767,8 +794,6 @@ The version number stays 4.1.2: no command or option was added or removed.
 ---
 
 ## 🪟 Windows Port — PO Token Provider in the Windows Installer *(10/08/2026)*
-
-> **Maintained by:** [YOUR NAME] — [YOUR GITHUB URL]
 
 ### 🛠️ Changed: `install_windows.bat` Installs the bgutil PO Token Provider
 - **🔎 Why:** on Windows the bgutil PO token provider was never installed, so the YouTube.js bridge sent stream URLs without a PO token and YouTube answered `HTTP error 403 Forbidden`. Linux/Docker already build it; Windows did not.
@@ -784,8 +809,6 @@ The version number stays 4.1.2: no command or option was added or removed.
 ---
 
 ## 🪟 Windows Port — Bot No Longer Freezes After Playing for a While *(10/09/2026)*
-
-> **Maintained by:** [YOUR NAME] — [YOUR GITHUB URL]
 
 ### 🐛 Fixed: Bot Stopped Answering Commands While the Music Kept Playing
 - **🔎 Symptom:** after the bot had been running for a while it stopped reacting to chat commands (`p`, `n`, `s`, …) while the queue kept playing on its own, until the bot was restarted.
@@ -1199,3 +1222,34 @@ Reported by Nico Hilmi with `TTMediaBot.log` of 11/08/2026 and a technical repor
 ### 📁 Files Changed
 - **New:** `bot/player/autoplay_gate.py`, `tests/inline_timer.py`, `tests/test_failfast_and_hls.py`.
 - **Changed:** `bot/player/__init__.py`, `bot/player/ffmpeg_engine.py`, `bot/player/track.py`, `bot/__init__.py`, `bot/services/yt.py`, `bot/services/ytm.py`, `bot/app_vars.py`, `tests/test_live_streams.py`, `tests/test_playback_failure_handling.py`, `tests/test_player_stream_retry.py`, `CHANGELOG.md`.
+
+---
+
+## 🔄 Unreleased (after 4.2.3): YouTube moves from the YouTube.js bridge to yt-dlp
+
+The version number stays 4.2.3. No command or option was added or removed.
+
+### 🧹 Removed: the YouTube.js bridge and everything that only served it
+- `youtube_bridge/` (the Node.js server, its modules, its Node tests and its `package.json`), `bot/services/youtube_bridge.py`, `bot/services/bridge_launcher.py`, `youtube_server_manager.sh`, `youtube_services.sh` and `tests/test_youtube_bridge.py`.
+- The periodic pre-warm thread of `bot/__init__.py` (and its four `PreWarmThreadTests`).
+- Node.js and npm everywhere: `install.sh`, `install_windows.bat` (steps 3 to 5: the bridge, the PO-token provider `bgutil` and its second window), the Dockerfile, `tools/run_tests.py` (`node --test` and `--no-node`).
+- The shared `ttmediabot-youtube` container, its menu entries in `ttbotdocker.sh` (main menu 8, Manage Bots 13), and the health checks and recovery back-off of `update.sh` and `auto_updater.sh`. An older install that still has the container loses it at the next update.
+
+### 🧰 Added: `bot/services/yt_dlp_client.py`, the one place that talks to yt-dlp
+- Format selectors by purpose: playing `bestaudio[protocol!=m3u8_native][protocol!=m3u8]/bestaudio/best`, audio download `bestaudio/best`, video download `bestvideo+bestaudio/best` (merged to mp4).
+- FFmpeg through yt-dlp's `ffmpeg_location` (the player's own lookup: `player.ffmpeg_path`, bot folder, `PATH`); Deno through `js_runtimes` (bot folder, next to Python, `PATH`, `TTBOT_DENO_PATH`).
+- Cookies: a private temporary copy for each request, removed in `finally`; the user's file is never written; nothing about the cookies is logged.
+- Resolved links are cached only until shortly before their `expire` time, can be invalidated, and are no longer stored in queued tracks.
+- Live broadcasts (HLS) play the cheapest variant that has sound. Downloads go through a temporary folder next to the target, so the name is exact (no `.mp3.mp3`) and a failure leaves nothing behind.
+- `bot/services/youtube_search.py`: `py-yt-search` for YouTube search, `ytmusicapi` (no login) for YouTube Music search and Up Next recommendations.
+
+### 🐛 Fixed: the live-stream watchdog described in 4.2.2 was missing from `ffmpeg_engine.py`
+- The 12 tests of `tests/test_live_watchdog.py` failed because the engine had no `is_playlist_url`, no `_Session(playlist=...)`, no denial counting and no `_abort_stalled`. They are implemented now: a playlist (HLS) stream that is refused (HTTP 403) three times before any audio, or that makes no audio in 25 s, is given up and reported as a failed stream so the player asks for a new link. A stream that already played is left alone.
+
+### 🧰 Changed
+- Python 3.11 or newer is required (yt-dlp needs it): `TTMediaBot.py`, `install.sh`, `install_windows.bat`, the Dockerfile and the documentation.
+- Docker image: `python:3.12-slim-bookworm` (was Debian 11 and Python 3.10), with FFmpeg and Deno, no Node.js.
+- `requirements.txt`: `yt-dlp[default]`, `py-yt-search`, `ytmusicapi`. `tools/setup_deps.py` has a new `deno` target (included in `all`).
+
+### 🧪 Tests
+- New: `test_yt_dlp_client.py`, `test_youtube_search.py`, `test_yt_service_yt_dlp.py`, `test_no_shared_youtube_service.py`; `test_run_tests.py`, `test_ytm_service.py`, `test_autoplay_race.py`, `test_live_streams.py`, `test_track_refresh.py`, `test_python_compat.py` and the deployment tests were adapted to the new design. Nothing was run against the real YouTube.

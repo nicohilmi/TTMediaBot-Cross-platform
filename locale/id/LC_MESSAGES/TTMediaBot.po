@@ -1417,6 +1417,18 @@ msgstr "Tidak dapat memutar \"{name}\": aliran audio tidak dapat dimuat. Silakan
 msgid "The live stream \"{name}\" has ended."
 msgstr "Siaran langsung \"{name}\" telah berakhir."
 
+#: bot/commands/__init__.py
+msgid "Cancelled."
+msgstr "Dibatalkan."
+
+#: bot/commands/user_commands.py
+msgid "Preparing playback..."
+msgstr "Menyiapkan pemutaran..."
+
+#: bot/commands/user_commands.py
+msgid "The bot is shutting down"
+msgstr "Bot sedang dimatikan"
+
 #~ msgid "Cannot upload file to channel"
 #~ msgstr "Tidak dapat mengunggah file ke saluran."
 

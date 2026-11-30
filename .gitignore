@@ -65,6 +65,3 @@ Thumbs.db
 
 # Runtime files
 /data/
-youtube_bridge/node_modules/
-youtube_bridge/bridge_cache.json
-youtube_bridge.log

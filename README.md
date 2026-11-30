@@ -17,14 +17,14 @@ This fork includes several modifications and optimizations:
 
 - **Removed Services:** Yandex Music and VK integration have been removed
 - **TeamTalk SDK Upgrade:** Targets TeamTalk SDK 5.23a (released 8 April 2026, the newest stable release on the official BearWare page). `install_windows.bat` and `install.sh` run `tools/setup_deps.py`, which downloads the newest stable SDK by itself and tells you what to do by hand if it cannot
-- **YouTube.js Bridge Architecture:** Replaced `yt-dlp` and `py-yt-search` with a persistent `YouTube.js` (`youtubei.js`) bridge, removing repeated command-line extraction from the playback path.
-- **Shared Multi-Bot Backend:** All bot containers now use one managed YouTube service containing the bridge and PO-token provider. Per-bot cookies remain isolated, while sessions, resolved streams, and in-flight requests are efficiently reused.
+- **yt-dlp YouTube backend:** YouTube and YouTube Music media links, downloads and playlists come from `yt-dlp`, configured in one place (`bot/services/yt_dlp_client.py`). Searching uses `py-yt-search` (YouTube) and `ytmusicapi` (YouTube Music). There is no Node.js bridge, no PO-token provider process and no shared YouTube container any more; every bot does its own YouTube work.
+- **Deno:** `yt-dlp` uses the Deno JavaScript runtime (2.3.0 or newer) to solve YouTube's player challenges. `tools/setup_deps.py` (run by the installers) installs it when it is missing.
 - **ARM64 Architecture Support:** Added native support for ARM64 architecture (such as Raspberry Pi and AWS Graviton servers) with automatic platform detection and library downloads during installation.
   > [!NOTE]
   > On `x86_64` systems, the installation remains untouched and minimal. On `ARM` systems, the installer and Dockerfile conditionally install additional dependencies (such as `libportaudio2`) required by the ARM version of the TeamTalk SDK to run.
 - **Universal Linux Distribution Support:** The installer (`ttbotdocker.sh` / `install_git_clone.sh`) now dynamically supports automatically setting up Docker, `ffmpeg`, and dependencies on any major distribution (Ubuntu, Debian, CentOS, RHEL, Fedora, Rocky Linux, AlmaLinux, Raspbian, Arch, etc.) using the official universal installer and dynamic package manager fallbacks for `jq`.
-- **Python 3.15:** The bot is optimized for Python 3.15 (released 9 October 2026) and still runs on Python 3.10 or newer. `install_windows.bat` installs Python 3.15 through winget when no suitable Python is found.
-- **Docker Containerization:** The bot runs in Docker containers based on Debian 11 and Python 3.10, ensuring compatibility with legacy dependencies while maintaining stability
+- **Python 3.15:** The bot is optimized for Python 3.15 (released 9 October 2026) and runs on Python 3.11 or newer (`yt-dlp` requires 3.11). `install_windows.bat` installs Python 3.15 through winget when no suitable Python is found.
+- **Docker Containerization:** The bot runs in Docker containers based on Debian 12 (bookworm) and Python 3.12, with FFmpeg and Deno installed in the image.
 - **Proven Stability:** Since I first encountered this bot in 2021, the adaptations made to work around YouTube's restrictions, combined with the optimizations from 2021/2022, have proven to be excellent and reliable
 
 ## 🆕 Latest Updates
@@ -33,61 +33,41 @@ To view the complete history of updates, including all new features, bug fixes, 
 
 > 📋 **[See full changelog →](CHANGELOG.md)**
 
-## 🏗️ YouTube Backend Migration and Shared-Service Architecture
+## 🏗️ YouTube backend
 
-### Why `yt-dlp` was removed
+| Task | Tool |
+|---|---|
+| Media link, metadata, downloads, playlists and channels | `yt-dlp`, through `bot/services/yt_dlp_client.py` |
+| Solving YouTube's player challenges | Deno (2.3.0 or newer), used by `yt-dlp` |
+| YouTube search | `py-yt-search` |
+| YouTube Music search and "Up Next" recommendations | `ytmusicapi` (no login needed) |
+| Merging, converting, playing | FFmpeg |
 
-YouTube playback progressively acquired additional validation layers. Playable URLs can require transformation of the player JavaScript `n` parameter and signature cipher, while some clients and Google Video Server (GVS) requests also require a Proof of Origin (PO) Token. These are separate mechanisms: deciphering `n/sig` produces a valid signed media URL, whereas a PO Token attests the request's origin and may be bound to its session or content. The [yt-dlp PO Token Guide](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide) notes that a missing token can result in HTTP 403 responses for affected clients, and the [YouTube.js player implementation](https://github.com/LuanRT/YouTube.js/blob/main/src/core/Player.ts) handles signature deciphering and PO-token attachment as distinct operations.
+How it behaves:
 
-Before the migration, TTMediaBot adapted `yt-dlp` to those restrictions by embedding the [`bgutil-ytdlp-pot-provider`](https://github.com/Brainicism/bgutil-ytdlp-pot-provider), its plugin, and a Node.js token server in every bot container. The provider improved compatibility but could not guarantee that every 403 or bot check would disappear. Meanwhile, each unresolved track still started a separate `yt-dlp` extraction process, which had to obtain player data, select and parse a format, apply authentication and HTTP headers, and return a signed URL before `mpv` could connect.
-
-The repository history also records an additional TTMediaBot-specific mitigation for signed `googlevideo.com` URLs that returned 403 when handed to `mpv` immediately after extraction. An intentional playback wait was introduced at 3.2 seconds, tested between 1 and 4 seconds, and stabilized at 2 seconds immediately before the migration. This was an empirical compatibility workaround in the old backend, not a general requirement documented by YouTube or `yt-dlp`. Combined with extraction time, it commonly made a track take roughly 3–4 seconds to begin; if playback or extraction failed and the bot advanced to the next result, the same expensive path was repeated.
-
-Removing that wait while retaining the old backend did not provide an equivalent solution. The repository briefly tested faster Android and `android_vr` clients, but the `android_vr` path deliberately removed the user's cookie file and therefore could not preserve the same authenticated, personalized experience. Content requiring authentication then had to fall back to a second extraction with a cookie-capable client. In practice, the sequential client attempt, failure detection, and authenticated fallback could increase perceived playback startup to roughly 10–15 seconds. The fallback was subsequently removed because of its complexity, leaving the signed, cookie-aware path and its shorter compatibility wait as the better compromise until the YouTube.js migration.
-
-TTMediaBot therefore replaced the per-track `yt-dlp` hot path with a long-running `YouTube.js` service. YouTube.js still performs the required player-script deciphering and PO-token handling; the migration does not bypass or remove YouTube's protections. It instead keeps sessions and player data warm, reuses bounded caches, deduplicates concurrent requests, and resolves streams without spawning a new extractor for every transition or imposing the old artificial playback wait. Detailed timing logs cover search, next-track selection, resolution, handoff to `mpv`, and actual playback start so regressions can be measured instead of inferred.
-
-### One backend for all bots
-
-Earlier YouTube.js builds started a Node.js bridge and PO-token provider inside every bot container. That design isolated instances, but multiplied memory use and startup load as the bot count increased. The current architecture runs both Node.js processes once in the dedicated `ttmediabot-youtube` container:
-
-1. A bot running with host networking sends search or resolve requests to the bridge through the host-only endpoint `http://127.0.0.1:4417`.
-2. The request includes a validated bot identifier, which selects only that bot's `bots/<name>/cookies.txt` file.
-3. The bridge maintains isolated authenticated sessions per cookie file while sharing bounded public-search caches and deduplicating pending search, recommendation, and resolution requests.
-4. The bridge resolves a playable audio stream and the Python bot passes it to FFmpeg.
-5. If the shared service is restarting, clients retry with bounded exponential backoff.
-
-The bridge is published only on `127.0.0.1:4417`; the PO-token provider remains internal to the shared container. This preserves per-account cookie separation without exposing either service publicly. Up to 64 cookie-backed sessions are retained in RAM with least-recently-used eviction to prevent unbounded growth. This is not a 64-bot limit: additional bots continue to work, and an evicted session is recreated from that bot's on-disk cookie file when needed.
-
-Public catalog searches are cached for 10 minutes (up to 512 normalized queries) and may be shared because they contain no account-private state. Authenticated recommendations remain separated by cookie identity and are cached for 10 minutes with a 256-entry bound. Stream resolutions are also isolated by cookie, client, and video; their lifetime is derived from the signed URL's `expire` value, reduced by a safety margin and capped at one hour. If `mpv` rejects a cached stream, TTMediaBot invalidates both Python and bridge caches, resolves a fresh URL, and retries once.
-
-The shared service can be started, stopped, or restarted independently through main-menu option **8**, without restarting every TeamTalk bot.
-
-### Verified behavior and performance
-
-The unified backend is covered by Node.js tests for bounded TTL/LRU eviction, in-flight request deduplication, media mapping, and signed-URL expiry, plus Python contract tests for bridge calls, YouTube Music migration, stream refresh, and one-shot player recovery. A clean option **3** rebuild runs without `ytmusicapi` in the resulting image and recreates both the shared service and bot containers against the new architecture.
-
-During the post-migration validation, uncached video and Music searches completed in approximately 0.47–0.54 seconds, while equivalent cache hits completed in approximately 3–4 milliseconds. A forced fresh stream resolution completed in approximately 0.37 seconds and the following cache hit in approximately 3 milliseconds. These figures are reference measurements from the validation host, not fixed guarantees; network path, account state, YouTube responses, and host load still affect real latency.
-
-The same validation resolved a 36,107-second video without changing the existing long-media playback settings. Cache rejection recovery remains deliberately limited to one retry: the rejected URL is invalidated in both cache layers, a new signed URL is requested, and normal failure handling resumes if that retry also fails.
-
+- **One configuration.** FFmpeg (`ffmpeg_location`), Deno, the cookie file and the format selectors are set in `YtDlpClient`; `yt`, `ytm` and downloads all use it.
+- **Format selectors.** Playing: `bestaudio[protocol!=m3u8_native][protocol!=m3u8]/bestaudio/best` (a direct audio file first; an HLS playlist only when it is all there is, as with a live broadcast). Downloading audio: `bestaudio/best`; video: `bestvideo+bestaudio/best` merged into mp4.
+- **Links expire.** A resolved media link is reused until shortly before the `expire` time inside it and is never stored in a queued track; the link is asked for again when the track is played, and a rejected link is thrown away and fetched again.
+- **Cookies.** `services.yt.cookiefile_path` is copied to a private temporary file for every request and the copy is deleted afterwards, so `yt-dlp` never writes to your file and a file that another program has open does not block the bot. The content of the cookies is never logged.
+- **Live broadcasts** are HLS. The cheapest variant that carries sound is played, and FFmpegEngine gives up a playlist stream that is only refused (HTTP 403) or never produces audio, so the player can ask for a new link.
+- **Keep `yt-dlp` current.** YouTube changes often; `pip install -U yt-dlp` (or rebuilding the Docker image, which updates it) fixes most sudden playback failures.
 
 ## 🎵 YouTube Music Support
 
 This fork includes optimized support for **YouTube Music** alongside regular YouTube:
 
 
-- **YouTube.js Bridge Integration:** High-performance persistent `YouTube.js` (`youtubei.js`) bridge for fast YouTube search and direct audio stream resolution
-- **Unified YouTube.js Backend:** YouTube video search, YouTube Music song search, authenticated Up Next recommendations, and stream resolution all use the persistent shared bridge; the former per-bot `ytmusicapi` client and its HTTP connection pool have been removed
-- **Performance Focus & Warmup:** Persistent sessions and background pre-warming reduce first-request latency, while bounded LRU caches accelerate repeated catalog searches, recommendations, and stream resolution
-- **Unified Cookie System:** Both YouTube and YouTube Music use the same cookies configuration for authentication
+- **Unified yt-dlp backend:** YouTube video search (`py-yt-search`), YouTube Music search and Up Next recommendations (`ytmusicapi`), and stream resolution and downloads (`yt-dlp`) share one client configuration.
+- **Cookies are for media extraction:** the cookie file (`services.yt.cookiefile_path`) is used by `yt-dlp` only, for the media links and downloads of both `yt` and `ytm`. The YouTube Music client (`YTMusic()` of `ytmusicapi`) is created without a login, so YouTube Music search and its "Up Next" list are not tied to your account.
 - **📦 Playlist & Album Downloads:** Full support for downloading entire collections via the `dlp` command with metadata-aware naming
-- **Complete Playlist Loading:** YouTube playlists and channel URLs use continuation pagination, with loading progress and the final track count reported to the requester
+- **Playlist loading:** a YouTube playlist or channel URL is read by `yt-dlp` in one request (`extract_flat`); `yt-dlp` pages through the playlist by itself, and the bot has no continuation or progress mechanism of its own. The requester is told the number of tracks that were loaded.
 - **🕵️ Real-time PM Progress:** Stay updated on your downloads without cluttering the channel
 
 Switch between services using the `sv` command:
 - `sv yt` - Switch to YouTube
 - `sv ytm` - Switch to YouTube Music
+
+The service used at startup is `services.default_service` (`yt` by default, which is not changed for existing installations). If you mostly search for music, set it to `ytm` in `config.json`; `music.youtube.com` links always go to `ytm` when it is enabled, whatever the default is.
 
 > [!NOTE]
 > **Exclusive Feature:** YouTube Music support is exclusive to this fork and is not available in the original TTMediaBot project.
@@ -98,9 +78,10 @@ This fork includes an advanced **Autoplay / Related Videos** system for both You
 
 ### Features
 - **🆕 YouTube (`yt`) Implementation from Scratch:** Previously, the standard YouTube service did not support autoplay or recommendations. This feature has been fully implemented from scratch using a watch-page scraper that parses recommendations.
-- **🔒 YTM Authenticated & Safe Autoplay:** The shared YouTube.js Music client fetches Up Next recommendations through the requesting bot's authenticated cookie session, while public catalog searches remain safely shareable.
+- **🔒 Autoplay without a login:** `ytmusicapi` fetches the Up Next list for autoplay without a login; media links still come from `yt-dlp`, which uses the bot's own cookie file when one is configured.
 - **🔄 Zero-Interruption Playback:** When playing the last track in the queue, the bot automatically fetches and appends related tracks (5 tracks for Autoplay, or 20 tracks for dynamic queue lists) to keep the music going.
-- **🍪 Personalized Recommendations:** Both YouTube (`yt`) and YouTube Music (`ytm`) services fetch autoplay suggestions using the configured account cookies (`cookies.txt`). This ensures your autoplay experience is completely personalized and aligned with your account's listening history instead of pulling generic global lists.
+- **🍪 Cookies and recommendations:** the recommendations come from `ytmusicapi`, which is not logged in, so they are the same for every account. Only the fallback of the `yt` service (a watch-page scraper, used when `ytmusicapi` returns fewer than 5 songs) reads the configured `cookies.txt`; `ytm` has no such fallback. Do not expect the autoplay list to follow your listening history.
+- **▶️ When autoplay runs:** it starts after the first audio of a track is heard (not while the link is being resolved), only for a single requested song: never for a live broadcast, an explicit playlist, or in the single-track and repeat-one modes. Songs you queued with `qa` always play first. A result that arrives after you started something else is discarded.
 - **🛡️ Robust Autoplay Scraper:** Scrapes both the new YouTube layout structures (`lockupViewModel`) and classic layout structures (`compactVideoRenderer`) recursively from watch pages, parsing recommendations with complete thread safety and deadlock prevention.
 
 ## 🔗 Link-Based Downloading & Local Storage
@@ -137,19 +118,19 @@ The bot no longer uses `mpv`/`libmpv` or PulseAudio. **FFmpeg** decodes every fi
 
 ### Windows
 
-1. **64-bit Python 3.15** is recommended (3.10 or newer still works). `install_windows.bat` installs it for you when no suitable Python is found: it runs `winget install 9NQ7512CXL7T --accept-package-agreements` (the Python install manager) and then `py install 3.15`. By hand, run those two commands in a terminal.
+1. **64-bit Python 3.15** is recommended (3.11 or newer works). `install_windows.bat` installs it for you when no suitable Python is found: it runs `winget install 9NQ7512CXL7T --accept-package-agreements` (the Python install manager) and then `py install 3.15`. By hand, run those two commands in a terminal.
 2. FFmpeg: `install_windows.bat` checks for it and installs it with winget (`winget install --id Gyan.FFmpeg -e`), Chocolatey or Scoop when it is missing. By hand: use one of those, or download a build from <https://www.gyan.dev/ffmpeg/builds/> / <https://github.com/BtbN/FFmpeg-Builds> and copy `ffmpeg.exe` next to `TTMediaBot.py`.
 3. TeamTalk SDK: `install_windows.bat` downloads the newest stable 64-bit SDK from <https://bearware.dk/?page_id=419> and puts `TeamTalk5.dll`, `TeamTalk5.lib` and `TeamTalk.h` (nothing else) into the `TeamTalk_DLL` folder of the bot, not next to `TTMediaBot.py`. SDK 5.11 or newer is required for the virtual sound device. To redo only this step: `venv\Scripts\python.exe tools\setup_deps.py all` (add `--force` to fetch the SDK again, `--check` to only report). The SDK (a `.7z` archive) is unpacked in the Windows `Temp` folder and deleted afterwards; 7-Zip is installed through winget, or a portable `7zr.exe` is downloaded, when nothing on the computer can open it. Browser identities for the downloads are in `tools\user_agents.txt`. BearWare distributes the SDK download as a 30 day trial.
-4. For YouTube / YouTube Music install **Node.js LTS** and **Git** (`winget install OpenJS.NodeJS.LTS`, `winget install Git.Git`).
-5. Run `install_windows.bat` (creates `venv`, installs the requirements and the YouTube bridge), edit `config.json`, then start the bot with `TTMediaBot.bat`. Step 4 of the installer (the PO-token provider) asks whether to install it: one provider on port `4416` serves every bot on the computer, so answer **N** when another bot already has it (steps 4 and 5 are then skipped). `install_windows.bat --no-pot` / `--pot` answer for you.
+4. Deno (the JavaScript runtime of `yt-dlp`) is installed by `install_windows.bat` through `pip install deno`; no Node.js is needed. By hand: `venv\Scripts\python.exe tools\setup_deps.py deno`.
+5. Run `install_windows.bat` (creates `venv`, installs the requirements, Deno, FFmpeg and the TeamTalk library), edit `config.json`, then start the bot with `TTMediaBot.bat`.
 
 ### Linux (without Docker)
 
-Run `install.sh` (or install `ffmpeg`, Python 3, Node.js and Git yourself), put `libTeamTalk5.so` in the bot folder or in `TeamTalk_DLL/`, edit `config.json` and start `./TTMediaBot.sh`.
+Run `install.sh` (or install `ffmpeg`, Python 3.11 or newer, Deno and Git yourself: `python tools/setup_deps.py all`), put `libTeamTalk5.so` in the bot folder or in `TeamTalk_DLL/`, edit `config.json` and start `./TTMediaBot.sh`.
 
-### YouTube bridge
+### YouTube (yt-dlp)
 
-When the bot is not part of the Docker deployment it starts `youtube_bridge/server.mjs` itself with Node.js (log: `youtube_bridge.log`) and stops it again on exit. Per-bot cookies configured in `services.yt.cookiefile_path` are copied to `data/bots/local/cookies.txt` for the bridge. Set `YOUTUBE_BRIDGE_AUTOSTART=0` to manage the bridge yourself (the Docker image already does). The PO-token provider is optional.
+The bot finds YouTube media with `yt-dlp` inside its own process. Deno is looked for in the bot folder (and its `deno` subfolder), next to the running Python (where `pip install deno` puts it) and on `PATH`; set `TTBOT_DENO_PATH` to a Deno file or folder to use another one. FFmpeg is found the same way as for playback (`player.ffmpeg_path`, the bot folder, `PATH`). Per-bot cookies are configured in `services.yt.cookiefile_path`.
 
 ### Player options (`config.json` → `player`)
 
@@ -166,7 +147,7 @@ The old `sound_devices` and `player_options` sections are ignored. Seeking and s
 
 ## 🚀 Easy Installation (Recommended)
 
-`install_git_clone.sh` is the recommended entry point. It acquires root privileges when necessary, detects the available Linux package manager, installs Git and extraction tools, clones or updates the repository, detects `x86_64` or ARM, downloads the matching TeamTalk SDK library, and launches the Docker manager. The manager then installs Docker and `jq` when required, builds the image, and creates the shared YouTube service.
+`install_git_clone.sh` is the recommended entry point. It acquires root privileges when necessary, detects the available Linux package manager, installs Git and extraction tools, clones or updates the repository, detects `x86_64` or ARM, downloads the matching TeamTalk SDK library, and launches the Docker manager. The manager then installs Docker and `jq` when required, builds the image, and does not start any separate YouTube service (each bot does its own YouTube work).
 
 1.  **Download and run the installer:**
     ```bash
@@ -182,7 +163,7 @@ The old `sound_devices` and `player_options` sections are ignored. Seeking and s
 
 ### Alternative local installer
 
-`install.sh` installs the Python virtual environment, Node.js dependencies, FFmpeg, TeamTalk libraries, and project requirements directly on a supported Linux host. It is intended for manual/non-Docker deployments and development. For normal multi-bot operation, prefer `install_git_clone.sh` and `ttbotdocker.sh`, because the Docker workflow also manages service health, upgrades, container recreation, architecture-specific libraries, and cleanup.
+`install.sh` installs the Python virtual environment, the Python requirements, Deno, FFmpeg, TeamTalk libraries, and project requirements directly on a supported Linux host. It is intended for manual/non-Docker deployments and development. For normal multi-bot operation, prefer `install_git_clone.sh` and `ttbotdocker.sh`, because the Docker workflow also manages service health, upgrades, container recreation, architecture-specific libraries, and cleanup.
 
 ---
 
@@ -206,7 +187,7 @@ The bot can answer questions with Google's Gemini models, through the official `
 
 1. Create an API key at <https://aistudio.google.com/apikey>.
 2. Put it in `config.json` under `ai` → `gemini` → `api_key`. (Or leave it empty and set the `GEMINI_API_KEY` environment variable.)
-3. Install the packages (`install_windows.bat` or `install.sh` does it, and so does rebuilding the Docker image) and restart the bot with `rs`. The `google-genai` library is part of `requirements.txt` and needs Python 3.10 or newer.
+3. Install the packages (`install_windows.bat` or `install.sh` does it, and so does rebuilding the Docker image) and restart the bot with `rs`. The `google-genai` library is part of `requirements.txt` and needs Python 3.11 or newer (the bot itself requires 3.11 or newer; earlier versions of this project ran on Python 3.10).
 
 ### Using it
 
@@ -454,14 +435,7 @@ Advanced cleanup tool to reclaim disk space without affecting running bots:
 > [!CAUTION]
 > This is a host-wide Docker cleanup, not a TTMediaBot-only cleanup. Unused containers, images, volumes, and build caches belonging to other Docker projects may also be removed. Running containers are not removed.
 
-#### 8. Manage Shared YouTube Servers
-Launches `youtube_server_manager.sh` to control the shared YouTube backend independently:
-- **Start Servers:** Starts `ttmediabot-youtube` and waits for the bridge health check.
-- **Stop Servers:** Stops the shared bridge and PO-token provider container without stopping bot containers.
-- **Restart Servers:** Restarts the shared service and verifies that it becomes healthy again.
-- **Return:** Goes back to the main manager.
-
-#### 9. Exit
+#### 8. Exit
 Closes the script
 
 ### Automatic Features
@@ -470,8 +444,7 @@ The script automatically:
 - **Checks for Updates** automatically on startup if `update.sh` is present
 - **Installs dependencies** (Docker, jq) on first run
 - **Builds Docker image** automatically and forces PIP to update libraries (`-U`) on every rebuild
-- **Creates and health-checks the shared YouTube service** before starting or recreating bots
-- **Migrates legacy per-bot bridge containers** to the current shared-service layout during rebuilds and updates
+- **Removes the old shared YouTube container** (`ttmediabot-youtube`) when an earlier install left one behind (it is no longer used or needed)
 - **No startup prompts:** Rebuilding is now a manual menu option (Option 3), making startup faster
 - **Creates `bots` directory** structure
 - **Detects conflicts** (container names, nicknames on same server)
@@ -495,7 +468,7 @@ If you already have bots installed and just want to update the code without usin
    sudo ./update.sh
    ```
 
-This script backs up bot data, synchronizes the repository, selects the correct TeamTalk SDK library for the host architecture, rebuilds the image, recreates the shared YouTube service, health-checks it, and then recreates the bot containers while preserving their previous running/stopped state. Its cleanup is scoped to TTMediaBot resources and conservative Docker pruning.
+This script backs up bot data, synchronizes the repository, selects the correct TeamTalk SDK library for the host architecture, rebuilds the image, and then recreates the bot containers while preserving their previous running/stopped state. Its cleanup is scoped to TTMediaBot resources and conservative Docker pruning.
 
 ### 📢 Early Warning Update System
 
@@ -571,7 +544,7 @@ echo "$(pwd)/cookies.txt"
 Copy this full path and paste it when the bot creation or update script asks for the cookies file location.
 
 > [!IMPORTANT]
-> **Note:** The YouTube.js bridge reads Netscape-format `cookies.txt` files and forwards only YouTube/Google cookies to the Innertube session. Keep the cookie file limited to the required YouTube/Google domains.
+> **Note:** `yt-dlp` reads Netscape-format `cookies.txt` files. The bot works on a temporary copy for each request and deletes it afterwards. Keep the cookie file limited to the required YouTube/Google domains.
 
 ### Updating Expired Cookies
 
@@ -635,12 +608,7 @@ TTMediaBot supports multiple languages. Change language using the `cl` admin com
      ```
    - **Log file:** Check `bots/[bot_name]/TTMediaBot.log` directly.
 
-4. **Check the shared YouTube service:**
-   ```bash
-   curl -fsS http://127.0.0.1:4417/health
-   docker logs --tail 100 ttmediabot-youtube
-   ```
-   You can also use option `8` in `ttbotdocker.sh` to restart the shared servers without restarting the bots.
+4. **YouTube does not play:** update `yt-dlp` (rebuild the image with option `3`, or `pip install -U yt-dlp` outside Docker), check that FFmpeg and Deno are found (`python tools/setup_deps.py all --check`) and read the `yt-dlp:` lines in the bot log.
 
 ### Bot Won't Connect to Server
 
@@ -678,8 +646,9 @@ TTMediaBot supports multiple languages. Change language using the `cl` admin com
    - Send `v` command to check current volume
    - Set volume: `v 50`
 
-3. **Verify audio device configuration:**
-   - Check `sound_devices` section in `config.json`
+3. **Check the player:**
+   - The `sound_devices` section of `config.json` is no longer used (audio goes straight to TeamTalk's virtual sound device); do not edit it to fix silence
+   - Read `TTMediaBot.log`: lines with `[FFmpeg]` and `[PlaybackTiming]` say whether FFmpeg started and whether audio reached TeamTalk
 
 ### Container Won't Start
 
@@ -729,7 +698,7 @@ cp -r bots bots_backup_$(date +%Y%m%d)
 ```
 
 ### Q: Can I use the same cookies for all bots?
-**A:** Yes. Use "Update Cookies (All Bots)" in the management menu to apply one cookies file to every bot. The bridge still creates a separately keyed session for each bot/cookie file, so requests do not accidentally select another bot's cookie path.
+**A:** Yes. Use "Update Cookies (All Bots)" in the management menu to apply one cookies file to every bot. Each bot works on its own temporary copy of the cookie file, so bots never share or overwrite each other's cookies.
 
 ### Q: The bot keeps disconnecting. What should I do?
 **A:** Check:
@@ -747,10 +716,10 @@ cp -r bots bots_backup_$(date +%Y%m%d)
 **A:** Absolutely! Each bot can connect to a different server. Just specify different hostnames during creation or in the configuration.
 
 ### Q: How much resources does each bot use?
-**A:** Resource use depends on active playback, downloads, FFmpeg transcoding, and TeamTalk traffic. Bot containers share the same Docker image layers and one `ttmediabot-youtube` backend, so Node.js and image dependencies are not duplicated per bot. Each bot adds its Python/TeamTalk process, runtime memory, configuration, cache, logs, and downloaded files. Use `docker stats` for measurements on your host.
+**A:** Resource use depends on active playback, downloads, FFmpeg transcoding, and TeamTalk traffic. Bot containers share the same Docker image layers, so image dependencies are not duplicated per bot. Each bot adds its Python/TeamTalk process, runtime memory, configuration, cache, logs, and downloaded files. Use `docker stats` for measurements on your host.
 
 ### Q: What happens if I update the repository code?
-**A:** Bot configurations in `bots/` are preserved. Use option `3` in `ttbotdocker.sh` for a manual rebuild or run `update.sh`; the supported workflow backs up bot data, synchronizes the repository, rebuilds the image, recreates and health-checks the shared YouTube service, then recreates bot containers while preserving their previous running/stopped state.
+**A:** Bot configurations in `bots/` are preserved. Use option `3` in `ttbotdocker.sh` for a manual rebuild or run `update.sh`; the supported workflow backs up bot data, synchronizes the repository, rebuilds the image, then recreates bot containers while preserving their previous running/stopped state.
 
 ---
 
@@ -771,11 +740,6 @@ for bot in $(docker ps --format '{{.Names}}' -f "label=role=ttmediabot"); do
     echo "===== $bot ====="
     docker logs --tail 100 "$bot"
 done
-```
-
-**For the shared YouTube bridge and PO-token provider:**
-```bash
-docker logs -f ttmediabot-youtube
 ```
 
 ### Log Files Location
@@ -824,7 +788,7 @@ docker ps -a -f "label=role=ttmediabot"
 
 **Check resource usage:**
 ```bash
-docker stats $(docker ps -q -f "label=role=ttmediabot") ttmediabot-youtube
+docker stats $(docker ps -q -f "label=role=ttmediabot")
 ```
 
 ### Playback Latency Diagnostics
@@ -835,13 +799,13 @@ Search the bot log for `[PlaybackTiming]` to follow one request through command 
 grep '\[PlaybackTiming\]' bots/[bot_name]/TTMediaBot.log
 ```
 
-Bridge-side cache hits, misses, pending-resolution joins, selected clients, and resolution time are written to `docker logs ttmediabot-youtube`. Comparing both logs separates TeamTalk command latency, queue pressure, YouTube resolution time, and `mpv` startup time.
+Comparing the timings separates TeamTalk command latency, queue pressure, YouTube resolution time (`yt-dlp`), and FFmpeg startup time.
 
 ---
 
 ## 🧪 Tests
 
-All Python tests are in the `tests` folder (the Node.js tests of the YouTube bridge stay in `youtube_bridge/test`). From the bot folder:
+All tests are Python `unittest` tests in the `tests` folder; Node.js is not needed. From the bot folder:
 
 ```bash
 python tools/run_tests.py                          # everything (Windows: run_tests.bat), run it before every commit

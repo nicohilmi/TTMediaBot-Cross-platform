@@ -36,7 +36,10 @@ class Uploader:
         thread.start()
 
     def run(self, track: Track, user: User, video: bool = False) -> None:
-        logging.info(f"Uploader started for track '{track.name}' (Type: {track.type}, Video: {video}) requested by {user.username}")
+        # _name / _url, not name / url: a dynamic track resolves when they are read, and that must
+        # happen inside the try below, where a failure is reported to the user.
+        label = getattr(track, "_name", "") or getattr(track, "_url", "") or "track"
+        logging.info(f"Uploader started for track '{label}' (Type: {track.type}, Video: {video}) requested by {user.username}")
         error_exit = False
         temp_dir = None
         try:
@@ -92,6 +95,14 @@ class Uploader:
                 except Empty:
                     pass
                 time.sleep(app_vars.loop_timeout)
+        except Exception as e:
+            # Resolving or downloading the track failed: tell the user who asked, never end silently.
+            logging.error(f"Uploader: could not prepare '{label}': {e}", exc_info=True)
+            self.ttclient.send_message(
+                self.translator.translate("Error: {}").format(str(e) or e.__class__.__name__),
+                user,
+            )
+            return
         finally:
             if temp_dir:
                 logging.debug("Uploader: Cleaning up local temporary directory")

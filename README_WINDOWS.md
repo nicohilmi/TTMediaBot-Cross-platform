@@ -15,7 +15,7 @@ The main [README.md](README.md) describes the Linux/Docker deployment. This file
 - [Installation](#-installation)
 - [Configuration](#-configuration)
 - [Running the Bot](#-running-the-bot)
-- [YouTube Bridge and PO-Token Provider](#-youtube-bridge-and-po-token-provider)
+- [YouTube (yt-dlp and Deno)](#-youtube-yt-dlp-and-deno)
 - [YouTube Music, Autoplay and Downloads](#-youtube-music-autoplay-and-downloads)
 - [AI (Gemini)](#-ai-gemini)
 - [Commands](#-commands)
@@ -34,9 +34,9 @@ The main [README.md](README.md) describes the Linux/Docker deployment. This file
 
 - **No Docker, no PulseAudio, no mpv.** FFmpeg decodes every file and stream, and the audio goes straight to TeamTalk through its *virtual sound device*. No sound card, sound server or virtual audio cable is needed.
 - **One folder holds everything.** The configuration, logs, cache and downloads all live in the bot folder.
-- **`install_windows.bat`** creates the Python environment and installs the requirements, the YouTube.js bridge and the PO-token provider.
-- **`TTMediaBot.bat`** starts the bot. The YouTube.js bridge is started automatically with the bot and stopped when the bot exits.
-- **The PO-token provider runs in a second window** (port `4416`) that must stay open while the bot runs.
+- **`install_windows.bat`** creates the Python environment and installs the requirements (including `yt-dlp`), Deno, FFmpeg and the TeamTalk library.
+- **`TTMediaBot.bat`** starts the bot. YouTube is handled inside the bot by `yt-dlp`; there is no second program or window to keep open.
+- **No Node.js.** The JavaScript runtime `yt-dlp` needs is Deno, installed for you.
 - **Windows-safe behavior:** download folders no longer use hard-coded Linux paths, file names are sanitised for Windows, and restarting the bot with `rs` works.
 
 ---
@@ -45,9 +45,9 @@ The main [README.md](README.md) describes the Linux/Docker deployment. This file
 
 | Component | Needed version | Used for |
 | :--- | :--- | :--- |
-| **Python** | **3.15 recommended** (the bot is optimized for it); 3.10 or newer still works. **64-bit** | The bot itself |
-| **Node.js** | LTS | The YouTube.js bridge and the PO-token provider |
-| **Git** | Any recent version | Downloading the bot and installing the bridge and provider from GitHub |
+| **Python** | **3.15 recommended** (the bot is optimized for it); **3.11 or newer** works (`yt-dlp` needs 3.11). **64-bit** | The bot itself |
+| **Deno** | 2.3.0 or newer (`install_windows.bat` installs it with `pip install deno`) | The JavaScript runtime of `yt-dlp` |
+| **Git** | Any recent version | Downloading the bot and updating it |
 | **FFmpeg** | Any recent build (`install_windows.bat` installs it when it is missing) | Decoding audio |
 | **TeamTalk 5 SDK library** | `TeamTalk5.dll`, **64-bit**, SDK **5.11 or newer** (5.23a is the newest stable release; `install_windows.bat` downloads it) | Connecting to the TeamTalk server |
 | **A TeamTalk account** | — | The login the bot uses on your server |
@@ -61,15 +61,14 @@ Run every command below from PowerShell or Command Prompt opened in the bot fold
 
 ### Step 1 — Install the prerequisites
 
-1. Install **Python 3.15, 64-bit** (3.10 or newer still works). Python for Windows is now installed through the *Python install manager*:
+1. Install **Python 3.15, 64-bit** (3.11 or newer works). Python for Windows is now installed through the *Python install manager*:
    ```powershell
    winget install 9NQ7512CXL7T --accept-package-agreements
    py install 3.15
    ```
    You can skip this step: `install_windows.bat` runs the same two commands when it finds no suitable Python. The manager is also on <https://www.python.org/downloads/> and in the Microsoft Store.
-2. Install Node.js LTS, Git and FFmpeg:
+2. Install Git and FFmpeg:
    ```powershell
-   winget install OpenJS.NodeJS.LTS
    winget install Git.Git
    winget install --id Gyan.FFmpeg -e
    ```
@@ -126,16 +125,11 @@ You can also double-click the file. The installer prints a message for each step
 
 | Step | What it does |
 | :--- | :--- |
-| 1 | Looks for Python 3.15 first, then any 64-bit Python 3.10 or newer (`py -V:3.15`, `py -3`, `python`). When there is none it installs Python 3.15 with `winget install 9NQ7512CXL7T --accept-package-agreements` and `py install 3.15`. Then it creates the `venv` virtual environment. |
+| 1 | Looks for Python 3.15 first, then any 64-bit Python 3.11 or newer (`py -V:3.15`, `py -3`, `python`). When there is none it installs Python 3.15 with `winget install 9NQ7512CXL7T --accept-package-agreements` and `py install 3.15`. Then it creates the `venv` virtual environment. |
 | 2 | Upgrades `pip` and installs `requirements.txt` into the environment. |
-| 3 | Installs the YouTube.js bridge in `youtube_bridge\` with `npm install --omit=dev`. Needs Node.js and Git. |
-| 4 | **Asks whether to install the PO-token provider** (`Y` or `N`, then Enter). On `Y` it clones the provider into `bgutil-provider\` and builds it (`npm ci`, `npx tsc`); this can take a few minutes. On `N`, steps 4 and 5 are skipped. |
-| 5 | Starts the PO-token provider in a **second window** on port `4416`. Keep that window open while the bot runs. Skipped when you answered `N`. |
-| 6 | Checks that FFmpeg and `TeamTalk5.dll` are available and installs what is missing: FFmpeg through winget, the SDK from BearWare (unpacked in `%TEMP%`, with 7-Zip installed or a portable `7zr.exe` when nothing else can open the `.7z`; `TeamTalk5.dll`, `TeamTalk5.lib` and `TeamTalk.h` go into the bot's `TeamTalk_DLL` folder). A warning is printed for each piece that could not be set up. |
+| 3 | Checks that Deno, FFmpeg and `TeamTalk5.dll` are available and installs what is missing: Deno with `pip install deno` (it goes into the `venv`, where the bot finds it), FFmpeg through winget, the SDK from BearWare (unpacked in `%TEMP%`, with 7-Zip installed or a portable `7zr.exe` when nothing else can open the `.7z`; `TeamTalk5.dll`, `TeamTalk5.lib` and `TeamTalk.h` stay in `TeamTalk_DLL\`). If something could not be set up, the manual steps are printed. |
 
-**Why step 4 asks.** One PO-token provider listening on port `4416` is enough for every bot on the computer. If you already installed or started it for another bot, answer `N`: nothing is installed again and no new window is opened. When something already answers on port `4416` the installer says so and `N` is the default (just press Enter); otherwise `Y` is the default. For a run without questions use `install_windows.bat --pot` (install and start) or `install_windows.bat --no-pot` (skip steps 4 and 5).
-
-If a step prints `[WARNING]`, fix the problem it names and run `install_windows.bat` again. Existing work is reused: the `venv` is kept and a PO-token provider that is already built or already running is not touched.
+If a step prints `[WARNING]`, fix the problem it names and run `install_windows.bat` again. Existing work is reused: the `venv` is kept.
 
 ### Step 5 — Configure the bot
 
@@ -147,7 +141,7 @@ Edit `config.json` with a text editor (Notepad is fine). At minimum set the Team
 .\TTMediaBot.bat --check
 ```
 
-This prints which FFmpeg the bot will use.
+This prints which FFmpeg the bot will use. `venv\Scripts\python.exe tools\setup_deps.py all --check` also reports Deno and the TeamTalk library without installing anything.
 
 ### Step 7 — Start the bot
 
@@ -155,7 +149,7 @@ This prints which FFmpeg the bot will use.
 .\TTMediaBot.bat
 ```
 
-You can also double-click `TTMediaBot.bat`. Make sure the **PO-token provider window** from step 5 is open (see [Starting the PO-token provider again](#starting-the-po-token-provider-again)).
+You can also double-click `TTMediaBot.bat`.
 
 ### Folder layout after installation
 
@@ -168,11 +162,8 @@ TTMediaBot-Cross-platform\
 ├── TeamTalk_DLL\            TeamTalk5.dll, TeamTalk5.lib, TeamTalk.h (installed by install_windows.bat, step 3)
 ├── ffmpeg.exe               optional, if not installed system-wide
 ├── venv\                    Python environment (created by the installer)
-├── youtube_bridge\          YouTube.js bridge (node_modules\ is created by the installer)
-├── bgutil-provider\         PO-token provider (cloned and built by the installer)
-├── data\                    downloads and the bridge's cookie copy
+├── data\                    downloads
 ├── TTMediaBot.log           bot log
-├── youtube_bridge.log       bridge log
 └── TTMediaBotCache.dat      recents and favorites
 ```
 
@@ -230,7 +221,7 @@ All settings are in `config.json`. If you want the complete list of options, `co
 | `updater.check_interval_minutes` | `60` | Minutes between checks (1 or more). |
 | `updater.remote` | `"origin"` | Git remote to watch. The branch is the one the bot folder is on. |
 | `teamtalk.users.banned_users` | `[]` | Usernames that cannot use the bot. |
-| `services.default_service` | `"yt"` | Service used at startup: `yt` or `ytm`. |
+| `services.default_service` | `"yt"` | Service used at startup: `yt` or `ytm`. If you mostly search for music, `ytm` is the better choice; the default is not changed for you. `music.youtube.com` links go to `ytm` whatever the default is. |
 | `services.yt.cookiefile_path` | `""` | Path to your `cookies.txt`. See [cookies](#-youtube--youtube-music-cookies). |
 | `services.yt.search_results` / `services.ytm.search_results` | `1` | How many results a search returns. |
 | `logger.level` | `"INFO"` | Log detail: `DEBUG`, `INFO`, `WARNING` or `ERROR`. |
@@ -280,59 +271,23 @@ A backslash is an escape character in JSON, so a path written as `D:\TTMediaBot\
 
 If the bot stops with an error, `TTMediaBot.bat` keeps the window open and points you to `TTMediaBot.log`.
 
-### Warm-up after starting
-
-Starting the bot also starts the YouTube bridge, which needs a moment before the first search. In the author's logs the bridge became ready about 18 seconds after the bot started, and the first search added about 4 more seconds. A `p` command typed during those first seconds is slow; after that the bot answers quickly. These are reference measurements from one PC, not guarantees.
-
-### Starting the PO-token provider again
-
-The provider window from the installer closes when you restart the PC or close the window. Start it again before the bot:
-
-```powershell
-cd bgutil-provider\server
-node build\main.js --port 4416
-```
-
-Leave that window open. Running `install_windows.bat` again does the same when you answer `Y` at step 4: it skips everything that is already done and starts the provider if nothing answers on port `4416`. Answer `N` when another bot already runs it.
-
-To check that it is running:
-
-```powershell
-curl.exe -s http://127.0.0.1:4416/ping
-```
-
 ---
 
-## 🌐 YouTube Bridge and PO-Token Provider
+## 🌐 YouTube (yt-dlp and Deno)
 
-YouTube playback needs two small Node.js programs, both running on your own PC:
+YouTube media is found by `yt-dlp` inside the bot itself. There is nothing else to start.
 
-| Program | Address | Started by |
-| :--- | :--- | :--- |
-| **YouTube.js bridge** (`youtube_bridge\server.mjs`) | `http://127.0.0.1:4417` | The bot, automatically. Log: `youtube_bridge.log`. |
-| **PO-token provider** (`bgutil-provider`) | `http://127.0.0.1:4416` | You, in its own window (installer step 5). |
+- **`yt-dlp`** finds the playable link, the title and the playlists, and downloads files. YouTube changes often, so keep it current (see [Updating](#-updating)).
+- **Deno** is the JavaScript runtime `yt-dlp` uses to solve YouTube's player challenges. The bot looks for it in the bot folder, next to the Python of the `venv` (where the installer puts it) and on `PATH`. Set the environment variable `TTBOT_DENO_PATH` to a Deno file or folder to use another one.
+- **FFmpeg** plays the audio and merges video downloads; it is found the same way as for playback (`player.ffmpeg_path`, the bot folder, `PATH`).
+- **Search** uses `py-yt-search` (YouTube) and `ytmusicapi` (YouTube Music); neither needs a login.
+- **Cookies** from `services.yt.cookiefile_path` are copied to a temporary file for each request and the copy is deleted afterwards; your file is never changed.
 
-The bot sends search and stream requests to the bridge, which resolves a playable audio stream that FFmpeg then plays. The PO-token provider supplies the Proof of Origin tokens that YouTube may require. The bridge answers only on `127.0.0.1`, so nothing is reachable from outside your PC.
-
-Check the bridge:
+Check what is installed:
 
 ```powershell
-curl.exe -s http://127.0.0.1:4417/health
+venv\Scripts\python.exe tools\setup_deps.py all --check
 ```
-
-Use `curl.exe`, not `curl`: in Windows PowerShell `curl` is an alias for another command.
-
-Set the environment variable `YOUTUBE_BRIDGE_AUTOSTART=0` to start and manage the bridge yourself instead of letting the bot do it.
-
-### Timeouts for unstable connections
-
-Requests to YouTube that hang are abandoned after a short time and repeated on a fresh connection. Only hangs are repeated; real errors are reported immediately. Each time it happens the bridge writes a `[youtube-bridge-stall]` line to `youtube_bridge.log`. You can change the limits with environment variables (values in milliseconds):
-
-| Variable | Default | Applies to |
-| :--- | :--- | :--- |
-| `YOUTUBE_BRIDGE_STALL_TIMEOUT_MS` | `5000` | Searches (up to 3 attempts). |
-| `YOUTUBE_BRIDGE_PLAYER_TIMEOUT_MS` | `8000` | Player requests that resolve a stream (up to 2 attempts). |
-| `YOUTUBE_BRIDGE_POT_TIMEOUT_MS` | `8000` | Requests to the PO-token provider. |
 
 ---
 
@@ -341,7 +296,7 @@ Requests to YouTube that hang are abandoned after a short time and repeated on a
 These features work exactly as described in [README.md](README.md). A short summary for Windows:
 
 - **Switch service:** `sv yt` for YouTube and `sv ytm` for YouTube Music.
-- **Autoplay:** when the last track of the queue is playing, the bot appends related tracks so the music keeps going. Recommendations use your configured cookies.
+- **Autoplay:** when the last track of the queue is playing, the bot appends related tracks so the music keeps going. Recommendations come from YouTube Music's "Up Next" list without a login (the same for every account); only the fallback of the `yt` service reads your cookie file. Autoplay starts after the first audio of a track, never for a live broadcast, a playlist, or in the single-track and repeat-one modes.
 - **Playlists and albums:** `dlp [url]` downloads a whole playlist or album, zips it and uploads it to the channel.
 - **Link lists:** `aad`, `ad`, `ld`, `rd`, `ldd` and `ads` manage and download a personal list of links.
 - **Local download mode:** `adsc` toggles saving files on your PC instead of uploading them. Tracks are stored in `data\Downloads\music\` and ZIP archives in `data\Downloads\zips\`, inside the bot folder. Files saved locally are never deleted automatically.
@@ -356,7 +311,7 @@ The bot can answer questions with Google's Gemini models, through the official `
 
 1. Create an API key at <https://aistudio.google.com/apikey>.
 2. Put it in `config.json` under `ai` → `gemini` → `api_key`. (Or leave it empty and set the `GEMINI_API_KEY` environment variable.)
-3. Install the packages (`install_windows.bat` does it) and restart the bot with `rs`. The `google-genai` library is part of `requirements.txt` and needs Python 3.10 or newer.
+3. Install the packages (`install_windows.bat` does it) and restart the bot with `rs`. The `google-genai` library is part of `requirements.txt` and needs Python 3.11 or newer.
 
 ### Using it
 
@@ -471,7 +426,7 @@ Send these commands to the bot via private message (PM) or in the channel (if en
 
 ## 🍪 YouTube & YouTube Music Cookies
 
-Cookies from a logged-in Google account let the bot play YouTube and YouTube Music reliably and personalise autoplay.
+Cookies from a logged-in Google account help `yt-dlp` play YouTube and YouTube Music reliably (media links and downloads). They do not personalise autoplay: the YouTube Music client of the bot is created without a login.
 
 ### How to obtain cookies
 
@@ -495,10 +450,10 @@ Set the path in `config.json`, using forward slashes or doubled backslashes (see
 }
 ```
 
-At startup the bot copies this file to `data\bots\local\cookies.txt`, which is the copy the bridge reads. Restart the bot after changing the path.
+For each request the bot works on a temporary copy of this file and deletes the copy afterwards, so the original is never changed. Restart the bot after changing the path.
 
 > [!IMPORTANT]
-> The bridge reads Netscape-format `cookies.txt` files and forwards only YouTube and Google cookies to YouTube. Keep the file limited to those domains, and never share it: it gives access to your Google account.
+> `yt-dlp` reads Netscape-format `cookies.txt` files and sends them to YouTube. Keep the file limited to those domains, and never share it: it gives access to your Google account.
 
 ### Updating expired cookies
 
@@ -531,20 +486,20 @@ Change the language with the `cl` admin command, or set `general.language` in `c
 
 ### The installer says Python was not found
 
-No 64-bit Python 3.10 or newer was found, and winget could not install one. Run `winget install 9NQ7512CXL7T --accept-package-agreements` and then `py install 3.15`, **open a new terminal** (Windows updates the search path only for windows opened afterwards) and run `install_windows.bat` again. If `py` still opens the wrong program, open *Manage app execution aliases* in Windows settings and refresh the *Python install manager* aliases, or use `pymanager install 3.15`.
+No 64-bit Python 3.11 or newer was found, and winget could not install one. Run `winget install 9NQ7512CXL7T --accept-package-agreements` and then `py install 3.15`, **open a new terminal** (Windows updates the search path only for windows opened afterwards) and run `install_windows.bat` again. If `py` still opens the wrong program, open *Manage app execution aliases* in Windows settings and refresh the *Python install manager* aliases, or use `pymanager install 3.15`.
 
 An existing `venv` keeps the Python it was created with. To move the bot to Python 3.15, install it as above, delete the `venv` folder and run `install_windows.bat` again; your `config.json` is not touched.
 
-### The installer says the YouTube bridge or PO-token provider was not installed
+### The installer says Deno could not be installed
 
-Node.js LTS or Git is missing. Install both and run the installer again:
+Run the installer again, or install it by hand and check:
 
 ```powershell
-winget install OpenJS.NodeJS.LTS
-winget install Git.Git
+venv\Scripts\python.exe -m pip install -U deno
+venv\Scripts\python.exe tools\setup_deps.py deno --check
 ```
 
-If the build itself fails, run the commands the warning prints inside the bot folder to see the full error.
+Without Deno some YouTube videos cannot be played.
 
 ### The bot stops right after starting
 
@@ -571,18 +526,15 @@ Read the message in the window, then `TTMediaBot.log`.
 
 ### YouTube or YouTube Music does not play
 
-1. **Is the PO-token provider window open?** Check with `curl.exe -s http://127.0.0.1:4416/ping`. If `youtube_bridge.log` contains `POT provider unavailable`, the provider is not running. Start it again (see [Starting the PO-token provider again](#starting-the-po-token-provider-again)).
-2. **Is the bridge answering?** `curl.exe -s http://127.0.0.1:4417/health`
+1. **Update `yt-dlp`** first; most sudden failures are fixed by a newer release (see [Updating](#-updating)).
+2. **Is Deno found?** Run `venv\Scripts\python.exe tools\setup_deps.py deno --check`.
 3. **Are the cookies still valid?** Export new ones (see [cookies](#-youtube--youtube-music-cookies)). The log line `Cookie file NOT FOUND` means the path in `cookiefile_path` is wrong.
-4. **Read `youtube_bridge.log`.** Lines such as `No valid URL to decipher` mean YouTube did not return a playable stream for that video through one client. The bridge then tries its other clients, and trying again usually works.
-5. **Update the components** if the problem started suddenly (see [Updating](#-updating)).
+4. **Read `TTMediaBot.log`.** Lines that start with `yt-dlp:` are yt-dlp's own messages; an error such as `Sign in to confirm you're not a bot` means YouTube wants valid cookies.
 
 ### The `p` command is slow
 
-- **Right after starting the bot:** wait about 25 seconds (see [Warm-up after starting](#warm-up-after-starting)).
-- **PO-token provider closed:** see the section above.
-- **Unstable network:** look for `[youtube-bridge-stall]` in `youtube_bridge.log`. Each such line is a request that hung and was repeated.
-- **Still slow:** compare the timestamps in both logs (see [Logs and Monitoring](#-logs-and-monitoring)) to find out whether the time is spent in the bot, in the bridge or on the network.
+- **Unstable network:** look for repeated errors or `Stream notice:` lines in `TTMediaBot.log`.
+- **Still slow:** search the log for `[PlaybackTiming]` to see whether the time is spent in the search, in `yt-dlp` or in FFmpeg (see [Logs and Monitoring](#-logs-and-monitoring)).
 
 ### The bot keeps disconnecting from the server
 
@@ -606,11 +558,8 @@ Check your network and the server status, read `TTMediaBot.log`, and consider ra
 ### Q: How do I change the bot's nickname?
 **A:** Send `cn NewNickname` (admin only), or edit `teamtalk.nickname` in `config.json` and restart.
 
-### Q: Do I have to keep the PO-token provider window open?
-**A:** Yes, while the bot is running. Without it YouTube can answer `403 Forbidden` for some videos.
-
 ### Q: Can the bot start automatically with Windows?
-**A:** This guide does not set that up. You would need to start the PO-token provider and `TTMediaBot.bat` yourself, for example with Windows Task Scheduler.
+**A:** This guide does not set that up. You would need to start `TTMediaBot.bat` yourself at logon, for example with Windows Task Scheduler.
 
 ### Q: What happens to my settings when I update?
 **A:** They are kept. When an update brings new settings, the bot adds only those to your configuration file the next time it starts (the old file is saved as `config.json.bak`), the way an app or Windows keeps your settings through an update. If you follow the steps in [Updating](#-updating), `git pull` does not touch your own file either.
@@ -624,15 +573,13 @@ Check your network and the server status, read `TTMediaBot.log`, and consider ra
 | File | Written by | Content |
 | :--- | :--- | :--- |
 | `TTMediaBot.log` | The bot | Commands, TeamTalk events, playback and errors. |
-| `youtube_bridge.log` | The YouTube bridge | Searches, stream resolution timings, PO-token status and warnings. |
 
-Both are in the bot folder, and every line starts with a local timestamp in the same format, so the two logs can be read side by side.
+The log has one local timestamp on every line.
 
 ### Viewing a log live
 
 ```powershell
 Get-Content TTMediaBot.log -Wait -Tail 50
-Get-Content youtube_bridge.log -Wait -Tail 50
 ```
 
 ### Log configuration
@@ -660,28 +607,16 @@ Search the bot log for `[PlaybackTiming]` to follow one request through command 
 Select-String -Path TTMediaBot.log -Pattern '\[PlaybackTiming\]'
 ```
 
-### Bridge log lines
-
-| Line starts with | Meaning |
-| :--- | :--- |
-| `[youtube-bridge-timing]` | Time spent in one stage of resolving a video: `po-token`, `player`, `choose-format` or `decipher`. |
-| `[youtube-bridge-http]` | A request reached the bridge (`->`) or was finished (`<-`) with its status and `handled_ms`. |
-| `[youtube-bridge-stall]` | A request to YouTube hung and was abandoned. Shows the attempt number and whether it will retry. |
-| `[youtube-bridge-lag]` | The whole bridge process was frozen for more than one second. |
-| `POT provider unavailable` | The PO-token provider on port `4416` did not answer. |
-
 ### Finding where a slow command lost its time
 
-1. Note the time of the command in `TTMediaBot.log`.
-2. Find the same time in `youtube_bridge.log`.
-3. Compare the `->` and `<-` lines: if the bridge handled the request quickly but the bot waited much longer, the delay was outside the bridge. If `handled_ms` is large, look at the `[youtube-bridge-timing]` and `[youtube-bridge-stall]` lines just before it.
+Search `TTMediaBot.log` for `[PlaybackTiming]`: the lines follow one request through command handling, search, stream resolution (`yt-dlp`), FFmpeg loading and playback start, so the slow stage is the one with the large gap.
 
 ### Checking resource use
 
-Open Task Manager and look at `python.exe` (the bot) and `node.exe` (the bridge and the PO-token provider), or run:
+Open Task Manager and look at `python.exe` (the bot) and `ffmpeg.exe` (the player), or run:
 
 ```powershell
-Get-Process python, node
+Get-Process python, ffmpeg
 ```
 
 ---
@@ -740,34 +675,16 @@ venv\Scripts\python.exe -m pip install -U -r requirements.txt
 
 `requirements.txt` does not pin versions, so this installs the newest releases. If the bot stops working afterwards, delete the `venv` folder and run `install_windows.bat` again.
 
-### The YouTube.js library
+### yt-dlp
 
-The bridge uses the [YouTube.js](https://github.com/LuanRT/YouTube.js) library. Check the installed version and update it:
-
-```powershell
-cd youtube_bridge
-npm ls youtubei.js
-npm update youtubei.js
-npm ls youtubei.js
-cd ..
-```
-
-If the version number does not change, there is no newer release. The bridge was written for YouTube.js 18.x, so read the library's release notes before moving to a new major version. Restart the bot afterwards.
-
-### The PO-token provider
-
-The installer does not update a provider that is already installed. Close its window, then:
+YouTube changes often and `yt-dlp` follows it, so update it first when YouTube stops playing:
 
 ```powershell
-cd bgutil-provider
-git pull
-cd server
-npm ci
-npx tsc
-cd ..\..
+venv\Scripts\python.exe -m pip install -U yt-dlp
+venv\Scripts\python.exe -m pip list | findstr /i "yt-dlp"
 ```
 
-Start it again (see [Starting the PO-token provider again](#starting-the-po-token-provider-again)). This only works when the folder was created by the installer's `git clone`.
+Restart the bot afterwards (`rs`). Deno can be updated the same way: `venv\Scripts\python.exe -m pip install -U deno`.
 
 ---
 
@@ -779,7 +696,7 @@ Start it again (see [Starting the PO-token provider again](#starting-the-po-toke
 run_tests.bat
 ```
 
-It runs every test in the `tests` folder (about 370) and the Node.js tests of the YouTube bridge (`youtube_bridge\test`, when Node.js is installed) and ends with one line: `ALL TESTS PASSED - it is safe to commit.` or `TESTS FAILED - do not commit yet.` (the exit code is 0 only when everything passed). `run_tests.bat -v` prints one line per test, `run_tests.bat -k fade` runs only the tests whose name contains `fade`, `run_tests.bat -f` stops at the first failure. If packages are missing it says which and how to install them.
+It runs every test in the `tests` folder (Python `unittest`; Node.js is not needed) and ends with one line: `ALL TESTS PASSED - it is safe to commit.` or `TESTS FAILED - do not commit yet.` (the exit code is 0 only when everything passed). `run_tests.bat -v` prints one line per test, `run_tests.bat -k fade` runs only the tests whose name contains `fade`, `run_tests.bat -f` stops at the first failure. If packages are missing it says which and how to install them.
 
 The tests do not need the internet, a TeamTalk server or `TeamTalk5.dll`: they load the bot with a stand-in for the native library (`tests\__init__.py`; set `TTBOT_TEST_REAL_SDK=1` to load the real DLL instead). Lines that start with `WARNING:` or `ERROR:` while the tests run are log messages of tests that exercise failure paths on purpose; only the result at the end counts. Tests that cannot run on Windows are listed at the end as skipped with their reason (the bash scripts of the Linux deployment, and the real `curl`/PowerShell download tests only where those programs exist). The same as plain `unittest`:
 
@@ -794,9 +711,9 @@ The first line runs everything, the second a single file. Some tests need Git (t
 
 ## 🧹 Uninstalling
 
-1. Stop the bot and close the PO-token provider window.
-2. Delete the bot folder. The Python environment (`venv`), the bridge's `node_modules`, `bgutil-provider` and all logs are inside it.
-3. If you no longer need them, remove Node.js, Git, FFmpeg and Python from *Settings → Apps*.
+1. Stop the bot.
+2. Delete the bot folder. The Python environment (`venv`, with `yt-dlp` and Deno) and all logs are inside it.
+3. If you no longer need them, remove Git, FFmpeg and Python from *Settings → Apps*.
 
 Back up `config.json`, `cookies.txt` and `TTMediaBotCache.dat` first if you want to keep them.
 

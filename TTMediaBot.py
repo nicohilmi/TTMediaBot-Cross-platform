@@ -1,8 +1,8 @@
 import sys
 
-if sys.version_info < (3, 10):
+if sys.version_info < (3, 11):
     sys.exit(
-        "TTMediaBot needs Python 3.10 or newer (it is optimized for Python 3.15). "
+        "TTMediaBot needs Python 3.11 or newer (yt-dlp requires it; the bot is optimized for Python 3.15). "
         "This is Python {}.{}.{}. Install a newer Python, delete the venv folder and "
         "run install_windows.bat (Windows) or install.sh (Linux) again.".format(
             *sys.version_info[:3]

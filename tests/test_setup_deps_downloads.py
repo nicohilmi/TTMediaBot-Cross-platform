@@ -723,7 +723,7 @@ class ManualHelpTests(TestCase):
 class InstallerMentionsSevenZipTests(TestCase):
     def test_the_windows_installer_says_that_7zip_is_set_up_when_needed(self):
         text = (ROOT / "install_windows.bat").read_text(encoding="utf-8")
-        step = text[text.index("[6/6]"):]
+        step = text[text.index("[3/3]"):]
         step = step[: step.index("setup_deps.py all")]
         self.assertIn("7-Zip", step)
         self.assertIn("Temp", step)

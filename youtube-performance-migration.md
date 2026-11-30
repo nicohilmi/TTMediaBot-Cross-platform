@@ -1,3 +1,5 @@
+> **Historical document.** This plan describes the YouTube.js bridge, which has been removed. YouTube now goes through `yt-dlp` (see `bot/services/yt_dlp_client.py`, `README.md` and `CHANGELOG.md`). It is kept only as a record of the earlier design.
+
 # YouTube Performance Migration
 
 ## Goal

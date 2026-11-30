@@ -1,4 +1,4 @@
-"""Guards for running on Python 3.10 up to 3.15.
+"""Guards for running on Python 3.11 up to 3.15 (yt-dlp needs 3.11).
 
 Python 3.15 made UTF-8 the default text encoding (PEP 686), added lazy imports
 (PEP 810) and removes APIs that were deprecated for years. Most of what is checked
@@ -69,12 +69,12 @@ def where(path: Path, node: ast.AST) -> str:
 
 
 class SourceCompatibilityTests(unittest.TestCase):
-    def test_every_file_is_valid_for_python_3_10(self):
+    def test_every_file_is_valid_for_python_3_11(self):
         # feature_version makes the parser refuse newer syntax (for example the
         # "lazy import" statement of Python 3.15, which older versions cannot read).
         for path in source_files():
             with self.subTest(file=where(path, ast.Pass())):
-                ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 10))
+                ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 11))
 
     def test_libraries_that_most_bots_never_use_are_loaded_lazily(self):
         # pyshorteners belongs to a feature that is off by default; bs4 is only needed when a
@@ -328,14 +328,14 @@ class PythonVersionGuardTests(unittest.TestCase):
             return str(stop.code)
         return ""
 
-    def test_python_3_9_gets_a_clear_message(self):
-        message = self.run_guard((3, 9, 18))
-        self.assertIn("3.10", message)
+    def test_python_3_10_gets_a_clear_message(self):
+        message = self.run_guard((3, 10, 18))
+        self.assertIn("3.11", message)
         self.assertIn("3.15", message)
-        self.assertIn("3.9.18", message)
+        self.assertIn("3.10.18", message)
 
     def test_supported_versions_pass(self):
-        for version in ((3, 10, 0), (3, 12, 3), (3, 14, 1), (3, 15, 0)):
+        for version in ((3, 11, 0), (3, 12, 3), (3, 14, 1), (3, 15, 0)):
             with self.subTest(version=version):
                 self.assertEqual(self.run_guard(version), "")
 
@@ -390,39 +390,16 @@ class WindowsScriptTests(unittest.TestCase):
         self.assertRegex(self.text, r'(?m)^"%PYM%" install -y 3\.15$')
         self.assertRegex(self.text, r'(?m)^"%PYM%" install --configure -y$')
         self.assertIn("py -V:3.15", self.text)
-        # Older Pythons keep working: 3.10 or newer, 64-bit.
-        self.assertIn("(3, 10)", self.text)
+        # Older Pythons keep working: 3.11 or newer (yt-dlp), 64-bit.
+        self.assertIn("(3, 11)", self.text)
         self.assertIn("2**32", self.text)
 
-    def test_step_4_is_a_question_and_a_no_skips_steps_4_and_5(self):
-        start = self.text.index("[4/6]")
-        question = self.text.index("set /p", start)
-        self.assertLess(start, question)
-        self.assertIn(':pot_declined', self.text)
-        declined = self.text[self.text.index(":pot_declined\n"):]
-        declined = declined[: declined.index(":pot_install\n")]
-        self.assertIn("[5/6] Skipped", declined)
-        self.assertIn("goto launch_done", declined)
-        # the installation and the launch are not reached through the "no" branch
-        self.assertNotIn("git clone", declined)
-        self.assertNotIn("node build", declined)
-        for answer in ("n", "no"):
-            self.assertRegex(self.text, r'if /i "%ANSWER%"=="{}" goto pot_declined'.format(answer))
-        for answer in ("y", "yes"):
-            self.assertRegex(self.text, r'if /i "%ANSWER%"=="{}" goto pot_install'.format(answer))
-        # unattended runs
-        self.assertIn('"--no-pot" set "POT_CHOICE=N"', self.text)
-        self.assertIn('"--pot" set "POT_CHOICE=Y"', self.text)
-
-    def test_an_answer_is_asked_again_when_it_is_not_yes_or_no(self):
-        block = self.text[self.text.index(":pot_ask\n"):]
-        block = block[: block.index(":pot_declined\n")]
-        self.assertIn("Please type Y or N", block)
-        self.assertTrue(block.rstrip().endswith("goto pot_ask"))
-
-    def test_the_provider_is_only_installed_after_a_yes(self):
-        self.assertLess(self.text.index(":pot_install\n"), self.text.index("git clone"))
-        self.assertLess(self.text.index(":pot_declined\n"), self.text.index(":pot_install\n"))
+    def test_the_installer_needs_no_node_js_and_sets_up_deno_ffmpeg_and_the_sdk(self):
+        lowered = self.text.lower()
+        for word in ("node", "npm", "bgutil", "youtube_bridge", "po token"):
+            self.assertNotIn(word, lowered)
+        self.assertIn("tools\\setup_deps.py all", self.text)
+        self.assertIn("Deno", self.text)
 
     def test_utf8_is_set_for_older_pythons(self):
         self.assertIn('if not defined PYTHONUTF8 set "PYTHONUTF8=1"', self.text)

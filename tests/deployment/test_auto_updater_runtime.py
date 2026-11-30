@@ -34,23 +34,12 @@ if [ "${1:-}" = inspect ]; then echo "${TEST_RUNNING_HASH:-same}"; exit 0; fi
 exit 0
 """,
         )
-        self.sandbox.shim(
-            "curl",
-            '[ "${TEST_HEALTH:-fail}" = "ok" ]',
-        )
         self.sandbox.shim("sudo", 'exec "$@"')
         self.sandbox.shim("sleep", ":")
 
     def _one_cycle_script(self) -> str:
         source = (ROOT / "auto_updater.sh").read_text(encoding="utf-8")
-        source = source.replace(
-            "RECOVERY_FAILURES=0\nNEXT_RECOVERY_AT=0",
-            'RECOVERY_FAILURES=${TEST_RECOVERY_FAILURES:-0}\n'
-            'NEXT_RECOVERY_AT=${TEST_NEXT_RECOVERY_AT:-0}',
-            1,
-        )
         source = source.replace("while true; do", "for _test_cycle in 1; do", 1)
-        source += '\necho "state=$RECOVERY_FAILURES:$NEXT_RECOVERY_AT"\n'
         script = self.sandbox.root / "auto-updater-one-cycle.sh"
         script.write_text(source, encoding="utf-8")
         script.chmod(0o755)
@@ -64,57 +53,18 @@ exit 0
         update.chmod(0o755)
         return script.name
 
-    def _backoff_harness(self) -> str:
-        source = (ROOT / "auto_updater.sh").read_text(encoding="utf-8")
-        functions = source[source.index("reset_recovery_backoff() {") :]
-        functions = functions[: functions.index("while true; do")]
-        script = self.sandbox.root / "backoff-harness.sh"
-        script.write_text(
-            "#!/bin/bash\n"
-            "RECOVERY_BACKOFFS=(20 40 80 160 300)\n"
-            "RECOVERY_FAILURES=0\nNEXT_RECOVERY_AT=0\n"
-            + functions
-            + "\n"
-            + "schedule_recovery_retry; echo first=$RECOVERY_FAILURES:$NEXT_RECOVERY_AT\n"
-            + "schedule_recovery_retry; echo second=$RECOVERY_FAILURES:$NEXT_RECOVERY_AT\n"
-            + "schedule_recovery_retry; echo third=$RECOVERY_FAILURES:$NEXT_RECOVERY_AT\n"
-            + "schedule_recovery_retry; schedule_recovery_retry; schedule_recovery_retry\n"
-            + "echo capped=$RECOVERY_FAILURES:$NEXT_RECOVERY_AT\n"
-            + "reset_recovery_backoff; echo reset=$RECOVERY_FAILURES:$NEXT_RECOVERY_AT\n",
-            encoding="utf-8",
-        )
-        script.chmod(0o755)
-        return script.name
-
-    def test_failed_recovery_uses_exponential_backoff_and_reset_clears_it(self) -> None:
-        self.sandbox.shim(
-            "date", '[ "${1:-}" = +%s ] && echo 1000 || echo test-date'
-        )
-
-        result = self.sandbox.run([self._backoff_harness()])
-
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("first=1:1020", result.stdout)
-        self.assertIn("second=2:1040", result.stdout)
-        self.assertIn("third=3:1080", result.stdout)
-        self.assertIn("capped=6:1300", result.stdout)
-        self.assertIn("reset=0:0", result.stdout)
-
-    def test_healthy_bridge_resets_existing_backoff(self) -> None:
+    def test_a_service_that_is_down_no_longer_triggers_an_update(self) -> None:
+        # There is no shared YouTube service to recover any more: only a new version
+        # of the code (or an image that is behind it) starts update.sh.
         result = self.sandbox.run(
             [self._one_cycle_script()],
-            env={
-                "TEST_HEALTH": "ok",
-                "TEST_RECOVERY_FAILURES": "4",
-                "TEST_NEXT_RECOVERY_AT": "9999999999",
-            },
+            env={"TEST_HEALTH": "fail"},
         )
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("state=0:0", result.stdout)
         self.assertFalse(self.sandbox.trace.exists())
 
-    def test_git_update_runs_even_while_recovery_is_backed_off(self) -> None:
+    def test_a_new_version_runs_update_sh(self) -> None:
         result = self.sandbox.run(
             [self._one_cycle_script()],
             env={
@@ -122,7 +72,6 @@ exit 0
                 "TEST_LOCAL_HASH": "old",
                 "TEST_REMOTE_HASH": "new",
                 "TEST_RUNNING_HASH": "old",
-                "TEST_NEXT_RECOVERY_AT": "9999999999",
             },
         )
 
@@ -132,10 +81,10 @@ exit 0
         )
         self.assertIn("New version detected", result.stdout)
 
-    def test_busy_update_is_not_counted_as_recovery_failure(self) -> None:
+    def test_a_busy_update_skips_the_cycle(self) -> None:
         result = self.sandbox.run(
             [self._one_cycle_script()],
-            env={"TEST_HEALTH": "fail", "TEST_UPDATE_EXIT": "75"},
+            env={"TEST_LOCAL_HASH": "old", "TEST_REMOTE_HASH": "new", "TEST_RUNNING_HASH": "old", "TEST_UPDATE_EXIT": "75"},
         )
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
@@ -143,8 +92,6 @@ exit 0
             "update AUTO_UPDATE=true\n", self.sandbox.trace.read_text()
         )
         self.assertIn("owns the lock", result.stdout)
-        self.assertNotIn("recovery failed", result.stdout.lower())
-        self.assertIn("state=0:0", result.stdout)
 
 
 if __name__ == "__main__":

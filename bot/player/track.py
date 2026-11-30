@@ -5,6 +5,7 @@ import os
 import time
 from threading import Lock
 from typing import Any, Dict, Optional, TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from bot.player.enums import TrackType
 from bot import utils
@@ -48,13 +49,27 @@ class Track:
         self._last_stream_fetch_at = 0.0
 
     def download(self, directory: str, video: bool = False) -> str:
+        # A dynamic track only learns its media link, its name and its format when it is
+        # resolved. Do that first (once: the result stays in the track), so the file name below has
+        # its real extension. A failed resolve raises here, before any file name exists.
+        _ = self.url
         service: Service = get_service_by_name(self.service)
-        format = self.format if not video else "mp4"
-        file_name = self.name + "." + format
+        file_name = self.name + "." + self._download_extension(video)
         file_name = utils.clean_file_name(file_name)
         file_path = os.path.join(directory, file_name)
         service.download(self, file_path, video=video)
         return file_path
+
+    def _download_extension(self, video: bool) -> str:
+        """The extension of the downloaded file, never empty (and without a leading dot)."""
+        if video:
+            return "mp4"
+        extension = (self.format or "").strip().lstrip(".")
+        if not extension:
+            extension = os.path.splitext(urlsplit(self._url or "").path)[1].lstrip(".")
+        if not extension or len(extension) > 5 or not extension.isalnum():
+            extension = "mp3"
+        return extension.lower()
 
     def _fetch_stream_data(self):
         if self.type != TrackType.Dynamic or self._is_fetched or self._fetch_failed:
@@ -103,7 +118,7 @@ class Track:
             )
             source_url = original._url
             service: Service = get_service_by_name(self.service)
-            service._bridge.invalidate(
+            service._client.invalidate(
                 video_id=video_id or "",
                 url="" if video_id else source_url,
             )

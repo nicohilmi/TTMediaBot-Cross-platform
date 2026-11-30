@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
 from threading import Thread
-from typing import Any, Dict, List, TYPE_CHECKING, Tuple
+from typing import Any, Dict, List, Optional, TYPE_CHECKING, Tuple
 
 from bot import app_vars, errors
 from bot.TeamTalk.structs import Message, User, UserType
 from bot.commands import admin_commands, user_commands
+from bot.commands.command import PENDING_ADS, PENDING_CANCEL_WORDS, PENDING_DLP, PENDING_TTL_SECONDS
 from bot.commands.task_processor import TaskProcessor
 
 re_command = re.compile("[a-z]+")
@@ -16,6 +18,18 @@ re_arg_split = re.compile(r"(?<!\\)\|")
 
 if TYPE_CHECKING:
     from bot import Bot
+
+
+class PendingRequest:
+    """A command that waits for the next message of ONE user."""
+
+    __slots__ = ("kind", "user_id", "created_at", "data")
+
+    def __init__(self, kind: str, user_id: int, created_at: float, data: Optional[Dict[str, Any]] = None):
+        self.kind = kind
+        self.user_id = user_id
+        self.created_at = created_at  # time.monotonic()
+        self.data = data or {}
 
 
 class CommandProcessor:
@@ -32,9 +46,10 @@ class CommandProcessor:
         self.ttclient = bot.ttclient
         self.translator = bot.translator
         self.locked = False
-        self.current_command_id = 0
-        self.pending_playlist_download = {}
-        self.pending_ads_option = {}
+        # user id -> the follow-up that user was asked for; guarded by _pending_lock because
+        # every message runs on a thread of its own.
+        self._pending_lock = threading.Lock()
+        self.pending_requests: Dict[int, PendingRequest] = {}
         self.download_links = {}
         self.adsc_enabled = False
         # Volatile search results state (reset on restart)
@@ -110,6 +125,47 @@ class CommandProcessor:
     def run(self):
         self.task_processor.start()
 
+    def close(self) -> None:
+        self.task_processor.close()
+        close_playback = getattr(self.player, "close_playback_worker", None)
+        if close_playback is not None:
+            close_playback()
+
+    def set_pending(
+        self,
+        user_id: int,
+        kind: str,
+        data: Optional[Dict[str, Any]] = None,
+        now: Optional[float] = None,
+    ) -> None:
+        """Remember that the next message of ``user_id`` is the answer to command ``kind``."""
+        created = time.monotonic() if now is None else now
+        with self._pending_lock:
+            self.pending_requests[user_id] = PendingRequest(kind, user_id, created, data)
+
+    def take_pending(
+        self, user_id: int, text: str, now: Optional[float] = None
+    ) -> Optional[Tuple[PendingRequest, bool]]:
+        """The pending request this message answers, as ``(request, cancelled)``, or None.
+
+        None means the message is an ordinary one: nothing was pending, or the request had expired
+        (it is dropped here, before the message is read as an argument). The request is removed
+        either way, so it answers one message only.
+        """
+        current = time.monotonic() if now is None else now
+        with self._pending_lock:
+            request = self.pending_requests.get(user_id)
+            if request is None:
+                return None
+            del self.pending_requests[user_id]
+        if current - request.created_at > PENDING_TTL_SECONDS:
+            logging.info(
+                f"Pending '{request.kind}' request of user {user_id} expired "
+                f"({current - request.created_at:.0f} s); the message is handled as a command"
+            )
+            return None
+        return request, text.strip().lower() in PENDING_CANCEL_WORDS
+
     def __call__(self, message: Message) -> None:
         command_thread = Thread(target=self._run, args=(message,))
         command_thread.start()
@@ -117,14 +173,14 @@ class CommandProcessor:
     def _run(self, message: Message) -> None:
         try:
             chat_message = False
-            if message.user.id in self.pending_playlist_download:
-                command_name = "dlp"
+            pending = self.take_pending(message.user.id, message.text)
+            if pending is not None and pending[1]:
+                logging.info(f"Pending '{pending[0].kind}' request cancelled by user {message.user.username}")
+                self.ttclient.send_message(self.translator.translate("Cancelled."), message.user)
+                return
+            if pending is not None:
+                command_name = pending[0].kind
                 arg = message.text
-                del self.pending_playlist_download[message.user.id]
-            elif message.user.id in self.pending_ads_option:
-                command_name = "ads"
-                arg = message.text
-                del self.pending_ads_option[message.user.id]
             elif self._is_chat_message(message.user):
                 # Everything a user in a chat with the AI sends is for the AI.
                 command_name = "chat"
@@ -140,7 +196,6 @@ class CommandProcessor:
                 else:
                     command_class = self.get_command(command_name, message.user)
                 command = command_class(self)
-                self.current_command_id = id(command)
                 result = command(arg, message.user)
                 if result:
                     response_started_at = time.perf_counter()

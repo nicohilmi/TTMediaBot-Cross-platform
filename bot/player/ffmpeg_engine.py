@@ -24,7 +24,7 @@ import sys
 import threading
 import time
 from collections import deque
-from typing import Any, Callable, Deque, Dict, List, Optional, Set
+from typing import Any, Callable, Deque, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
 from bot.ffmpeg_locator import hidden_process_kwargs
@@ -58,13 +58,51 @@ LATE_FRAME_THRESHOLD_SECONDS = 0.06
 REBUFFER_MAX_SECONDS = 2.0
 # Stall warnings from one stream are spaced out at least this much.
 STALL_LOG_INTERVAL_SECONDS = 5.0
+# A frame this far behind its schedule means the timeline itself is lost (a long stall of the
+# pump or of the sink): the schedule is started again instead of racing to catch up.
+TIMELINE_RESET_LATENESS_SECONDS = 0.5
+# A sink write slower than this (one whole frame) is counted as the sink blocking the pump.
+SINK_BLOCK_THRESHOLD_SECONDS = FRAME_SECONDS
 # ffmpeg stderr lines that explain a stall (reconnects, resets, timeouts).
 _NETWORK_NOTICE_RE = re.compile(
-    r"reconnect|connection (?:reset|timed out|refused)|operation timed out"
-    r"|http error|server returned|error in the pull|input/output error",
+    r"reconnect|connection (?:reset|aborted|timed out|refused)|operation timed out"
+    r"|http error|server returned|error in the pull|input/output error"
+    r"|wsaeconnreset|error number -?10054|broken pipe|\[tls @",
     re.IGNORECASE,
 )
+# A notice that says the request is lost for good: the server refused it (ffmpeg does not retry
+# 401 / 403 / 404) or says in words that the reconnect failed. ffmpeg has no fixed text for a
+# reconnect that fails; that case reaches the log for certain through the exit of the process
+# ("Playback ended with an error") and through the start watchdog.
+_FATAL_NOTICE_RE = re.compile(
+    r"http error (?:401|403|404)\b|server returned (?:401|403|404)\b"
+    r"|(?:failed to|could not|unable to|cannot) reconnect|reconnect(?:ion|ing)? (?:failed|error)",
+    re.IGNORECASE,
+)
+# ffmpeg's own announcement that it is retrying (the text after "error=" says why).
+_RECONNECT_NOTICE_RE = re.compile(r"will reconnect", re.IGNORECASE)
+# Another HTTP refusal (429, 5xx ...) without a retry announcement: ffmpeg does not retry it.
+_HTTP_STATUS_NOTICE_RE = re.compile(r"(?:http error|server returned)\s+(\d{3})", re.IGNORECASE)
+# The same, but written the way ffmpeg words a 5xx: "Server returned 5XX Server Error".
+_HTTP_5XX_WORDING_RE = re.compile(r"server returned 5xx", re.IGNORECASE)
+# What must never reach a log: a link with its query (signatures, tokens, expiry), and the value of
+# a credential header or parameter.
+_URL_RE = re.compile(r"(https?)://(?:[^\s/@'\"<>]*@)?([^\s/'\"<>]+)[^\s'\"<>]*", re.IGNORECASE)
+_SECRET_HEADER_RE = re.compile(
+    r"(?i)\b(cookie|set-cookie|authorization|proxy-authorization)\b(\s*:\s*).*"
+)
+_SECRET_PARAM_RE = re.compile(
+    r"(?i)\b(token|signature|sig|key|x-goog-[\w-]+|\w*sid)\b(\s*[:=]\s*)[^\s&;,]+"
+)
 MAX_NETWORK_NOTICES_PER_STREAM = 20
+# A playlist (HLS) stream whose playlist is served while its segments are refused keeps ffmpeg
+# alive and silent: it never fails, so the player would never ask for a new link. The engine
+# gives such a stream up itself, after this many refusals before any audio, or when no audio
+# has arrived this long after the start.
+PLAYLIST_DENIAL_LIMIT = 3
+PLAYLIST_START_TIMEOUT_SECONDS = 25.0
+WATCHDOG_INTERVAL_SECONDS = 0.5
+_HTTP_DENIAL_RE = re.compile(r"HTTP error 40[13]\b", re.IGNORECASE)
 # A fade-out falls by a fixed number of dB, i.e. along a straight line on the dB
 # scale. Hearing is roughly logarithmic, so that sounds like an even, steady fade;
 # a straight ramp of the amplitude seems to drop early and then linger.
@@ -226,7 +264,7 @@ def is_hls_url(url: str) -> bool:
     Deliberately strict. ``yt_live_broadcast`` and ``live=1`` also appear in YouTube links of live
     streams that are NOT HLS, and passing an HLS demuxer option to such an input makes ffmpeg fail
     with "Option not found". Those two markers therefore never decide on their own; the caller
-    may say "this is HLS" explicitly when it knows (the YouTube bridge does for broadcasts).
+    may say "this is HLS" explicitly when it knows (the YouTube service does for broadcasts).
     """
     if not url:
         return False
@@ -240,12 +278,58 @@ def is_hls_url(url: str) -> bool:
     return bool(_HLS_PATH_RE.search(path)) or any(marker in lowered for marker in _HLS_URL_MARKERS)
 
 
+def is_playlist_url(url: str) -> bool:
+    """True when ``url`` is a playlist stream the start watchdog applies to.
+
+    This is the same question as :func:`is_hls_url` (the one rule for what an HLS link is), named
+    for what the watchdog cares about: a stream made of many small requests that can fail one by
+    one while ffmpeg stays alive. Ordinary files, radio streams and local paths are not.
+    """
+    return is_hls_url(url)
+
+
 def _is_trusted_hls_host(url: str) -> bool:
     try:
         host = (urlsplit(url).hostname or "").lower()
     except ValueError:
         return False
     return any(host == suffix or host.endswith("." + suffix) for suffix in _TRUSTED_HLS_HOST_SUFFIXES)
+
+
+NOTICE_TRANSIENT = "transient"  # ffmpeg is retrying, or a blip that does not decide anything
+NOTICE_FATAL = "fatal"  # the request is lost: refused by the server or the reconnect failed
+NOTICE_HTTP = "http"  # another HTTP refusal that ffmpeg does not retry (429, 5xx ...)
+
+
+def redact_notice(line: str) -> str:
+    """``line`` without anything sensitive: links are cut to their host, credentials are masked."""
+    line = _URL_RE.sub(lambda match: f"{match.group(1)}://{match.group(2)}/...", line)
+    line = _SECRET_HEADER_RE.sub(lambda match: match.group(1) + match.group(2) + "***", line)
+    return _SECRET_PARAM_RE.sub(lambda match: match.group(1) + match.group(2) + "***", line)
+
+
+def classify_network_notice(line: str) -> Optional[Tuple[int, str]]:
+    """How loudly to log one ffmpeg stderr line about the network: ``(log level, kind)``, or None.
+
+    A notice alone does not say that the stream is in trouble: ffmpeg prints "Will reconnect"
+    for every reset and carries on. So only what is final is a WARNING; a retry that is under way
+    (including an HTTP 5xx that ffmpeg is going to retry) is DEBUG. Whether the stream really
+    stopped is reported where it is known: the process exit, the start watchdog and the stall
+    log. The status of an HTTP error and the retry that follows it decide, never the words
+    "HTTP error" alone.
+    """
+    if not _NETWORK_NOTICE_RE.search(line):
+        return None
+    if _FATAL_NOTICE_RE.search(line):
+        return logging.WARNING, NOTICE_FATAL
+    if _RECONNECT_NOTICE_RE.search(line):
+        return logging.DEBUG, NOTICE_TRANSIENT
+    status = _HTTP_STATUS_NOTICE_RE.search(line)
+    if status or _HTTP_5XX_WORDING_RE.search(line):
+        return logging.WARNING, NOTICE_HTTP
+    if re.search(r"http error|server returned", line, re.IGNORECASE):
+        return logging.INFO, NOTICE_HTTP  # no status: unknown, not proof of anything
+    return logging.DEBUG, NOTICE_TRANSIENT
 
 
 class AudioSink:
@@ -276,11 +360,155 @@ class _Request:
         self.hls = hls
 
 
+class _PumpTimeline:
+    """When each frame of the pump has to reach the sink. Times are ``time.monotonic()`` values.
+
+    The sink is meant to hold about ``SINK_LEAD_SECONDS`` of audio ahead of real time, which hides
+    scheduler jitter. So frame N is *presented* at ``start + N * FRAME_SECONDS`` and has to be
+    *submitted* ``SINK_LEAD_SECONDS`` earlier. For the first frames that moment lies before the
+    timeline even began: nothing could have been submitted then, so those frames are due as soon
+    as the timeline starts (a short burst that builds the lead) and are never "late" because of
+    the lead itself. From frame ``SINK_LEAD_SECONDS / FRAME_SECONDS`` on, one frame is due every
+    ``FRAME_SECONDS``.
+
+    ``reset()`` drops the anchor (pause, underrun, empty buffer); the next frame starts a new
+    timeline at its own arrival time, so a gap never turns into a row of late frames.
+    """
+
+    __slots__ = ("_start", "_sent", "resets")
+
+    def __init__(self) -> None:
+        self._start: Optional[float] = None
+        self._sent = 0
+        self.resets = 0
+
+    @property
+    def anchored(self) -> bool:
+        return self._start is not None
+
+    def reset(self) -> None:
+        """Forget the anchor: the next ``due()`` starts a new timeline."""
+        if self._start is not None:
+            self.resets += 1
+        self._start = None
+        self._sent = 0
+
+    def due(self, now: float) -> float:
+        """The moment the next frame has to be submitted (starts the timeline when needed)."""
+        if self._start is None:
+            self._start, self._sent = now, 0
+        presentation = self._start + self._sent * FRAME_SECONDS
+        return max(presentation - SINK_LEAD_SECONDS, self._start)
+
+    def advance(self) -> None:
+        self._sent += 1
+
+
+class _PumpStats:
+    """Cheap counters that tell apart the three ways audio goes wrong in the pump.
+
+    * underrun: ffmpeg did not deliver decoded audio (kept on the session: ``underruns``);
+    * timeline lag: a frame reached the sink behind its schedule (``late_frames``);
+    * sink blocking: ``sink.write`` itself took long (``sink_slow_writes``).
+
+    Only the pump thread writes here, with a few additions per frame and no allocation, so it
+    never gets in the way of the audio. Nothing is logged per frame.
+    """
+
+    __slots__ = (
+        "frames", "queue_high_water", "queue_depth_sum", "queue_samples", "get_wait_total",
+        "get_wait_max", "writes", "write_total", "write_max", "sink_call_max", "sink_slow_writes",
+        "gap_max", "last_write_at", "resets", "reset_reasons",
+    )
+
+    def __init__(self) -> None:
+        self.frames = 0
+        self.queue_high_water = 0
+        self.queue_depth_sum = 0
+        self.queue_samples = 0
+        self.get_wait_total = 0.0
+        self.get_wait_max = 0.0
+        self.writes = 0
+        self.write_total = 0.0
+        self.write_max = 0.0
+        self.sink_call_max = 0.0
+        self.sink_slow_writes = 0
+        self.gap_max = 0.0
+        self.last_write_at: Optional[float] = None
+        self.resets = 0
+        self.reset_reasons: Dict[str, int] = {}
+
+    def note_wait(self, waited: float) -> None:
+        """The decode queue stayed empty for ``waited`` seconds (a ``get`` that timed out)."""
+        self.get_wait_total += waited
+        if waited > self.get_wait_max:
+            self.get_wait_max = waited
+
+    def note_get(self, waited: float, depth: int) -> None:
+        """One frame taken from the decode queue after ``waited`` seconds; ``depth`` were queued."""
+        self.note_wait(waited)
+        if depth > self.queue_high_water:
+            self.queue_high_water = depth
+        self.queue_depth_sum += depth
+        self.queue_samples += 1
+
+    def note_write(self, started: float, finished: float, sink_call: float = 0.0) -> None:
+        """One frame handed to the sink between ``started`` and ``finished``.
+
+        ``sink_call`` is the part spent inside ``sink.write`` itself (0 when not measured). The
+        gap is the time between two consecutive writes; it is not counted across a reset
+        (``break_gap``), where a pause or an underrun is expected to leave a hole.
+        """
+        duration = finished - started
+        self.frames += 1
+        self.writes += 1
+        self.write_total += duration
+        if duration > self.write_max:
+            self.write_max = duration
+        if sink_call > self.sink_call_max:
+            self.sink_call_max = sink_call
+        if max(duration, sink_call) >= SINK_BLOCK_THRESHOLD_SECONDS:
+            self.sink_slow_writes += 1
+        if self.last_write_at is not None:
+            gap = started - self.last_write_at
+            if gap > self.gap_max:
+                self.gap_max = gap
+        self.last_write_at = finished
+
+    def break_gap(self) -> None:
+        self.last_write_at = None
+
+    def note_reset(self, reason: str) -> None:
+        self.resets += 1
+        self.reset_reasons[reason] = self.reset_reasons.get(reason, 0) + 1
+
+    def describe(self) -> str:
+        average = self.queue_depth_sum / self.queue_samples if self.queue_samples else 0.0
+        reasons = ", ".join(f"{name}={count}" for name, count in sorted(self.reset_reasons.items()))
+        return (
+            f"queue depth avg {average:.0f} / peak {self.queue_high_water} frames, "
+            f"waits for decoded audio max {self.get_wait_max * 1000:.0f} ms "
+            f"(total {self.get_wait_total * 1000:.0f} ms), "
+            f"sink write max {self.write_max * 1000:.1f} ms "
+            f"(inside sink.write {self.sink_call_max * 1000:.1f} ms, {self.sink_slow_writes} slow), "
+            f"longest gap between writes {self.gap_max * 1000:.0f} ms, "
+            f"{self.resets} timeline resets" + (f" ({reasons})" if reasons else "")
+        )
+
+
 class _Session:
     """One running ffmpeg process and its threads."""
 
-    def __init__(self, session_id: int, start: float, speed: float, buffer_frames: int):
+    def __init__(
+        self, session_id: int, start: float, speed: float, buffer_frames: int, playlist: bool = False
+    ):
         self.id = session_id
+        # Playlist (HLS) stream: the start watchdog applies (see PLAYLIST_DENIAL_LIMIT).
+        self.playlist = playlist
+        self.http_denials = 0
+        self.stream_ready = False  # ffmpeg reported an audio stream
+        self.abort_reason = ""  # set when the watchdog gives the stream up
+        self.started_at = time.monotonic()
         self.start_offset = start
         self.speed = speed
         self.proc: Optional[subprocess.Popen] = None
@@ -298,7 +526,10 @@ class _Session:
         self.late_frames = 0
         self.max_late = 0.0
         self.last_late_log = 0.0
-        self.network_notices = 0
+        self.stats = _PumpStats()
+        self.network_notices = 0  # notices logged as WARNING (capped)
+        self.transient_notices = 0  # notices of a retry or a blip (logged at DEBUG, capped)
+        self.reconnects = 0  # "Will reconnect" lines: retries ffmpeg announced
         self.threads: List[threading.Thread] = []
         self.pump_thread: Optional[threading.Thread] = None
 
@@ -375,6 +606,9 @@ class FFmpegEngine:
         self._closed = False
         self._last_position = 0.0
         self._fade: Optional[_Fade] = None
+        # Time source and wait of the pump; tests replace them with a controllable clock.
+        self._clock: Callable[[], float] = time.monotonic
+        self._sink_call_seconds = 0.0  # length of the last sink.write call (pump thread only)
 
     # ------------------------------------------------------------------ state
 
@@ -446,7 +680,7 @@ class FFmpegEngine:
         on the network; failures are reported through ``on_end``.
 
         ``hls`` says whether ``url`` is an HLS playlist when the caller knows (a live
-        broadcast from the YouTube bridge); ``None`` decides from the link."""
+        broadcast from yt-dlp); ``None`` decides from the link."""
         with self._op_lock:
             if self._closed:
                 return
@@ -592,7 +826,7 @@ class FFmpegEngine:
                 if flag in supported:
                     cmd += ["-" + flag, value]
             cmd += ["-rw_timeout", str(int(self._network_timeout * 1_000_000))]
-            cmd += self._relaxed_hls_options(request, supported)
+            cmd += self._relaxed_hls_options(request)
         if start > 0.05:
             cmd += ["-ss", "{:.3f}".format(start)]
         cmd += ["-i", request.url, "-vn", "-sn", "-dn"]
@@ -607,7 +841,7 @@ class FFmpegEngine:
         ]
         return cmd
 
-    def _relaxed_hls_options(self, request: _Request, http_options: Set[str]) -> List[str]:
+    def _relaxed_hls_options(self, request: _Request) -> List[str]:
         """Options for a YouTube HLS playlist, and only for that.
 
         Since January 2025 the HLS demuxer refuses a segment whose link does not end in a known
@@ -616,7 +850,8 @@ class FFmpegEngine:
         radio stream) ffmpeg stops with "Option not found" and the song cannot be played. So they
         are added only for a link that is an HLS playlist, on a YouTube / Google Video host
         (the check stays on for playlists from anywhere else, which the users of the bot can
-        type in), and each one only when this ffmpeg build lists it.
+        type in), and each one only when this ffmpeg build lists it. They go before ``-i`` and
+        the command has a single input, so they cannot reach another input.
         """
         is_hls = request.hls if request.hls is not None else is_hls_url(request.url)
         if not is_hls or not _is_trusted_hls_host(request.url):
@@ -630,9 +865,10 @@ class FFmpegEngine:
         ):
             if name in hls_options:
                 options += ["-" + name, value]
-        # reconnect_at_eof belongs to the HTTP protocol, not to the HLS demuxer.
-        if "reconnect_at_eof" in http_options:
-            options += ["-reconnect_at_eof", "1"]
+        # Deliberately no -reconnect_at_eof: it is an HTTP protocol option that treats the end of
+        # an HTTP response as an error to reconnect from. The end of the response that carries an
+        # .m3u8 manifest is normal, and the HLS demuxer re-requests the manifest by itself, so
+        # reconnecting at EOF only made ffmpeg loop on the manifest and never reach the segments.
         return options
 
     def _start_session(self, start: float) -> None:
@@ -645,7 +881,10 @@ class FFmpegEngine:
         if old:
             self._kill(old)
         self._session_counter += 1
-        session = _Session(self._session_counter, start, self._speed, self._buffer_frames)
+        playlist = request.hls if request.hls is not None else is_playlist_url(request.url)
+        session = _Session(
+            self._session_counter, start, self._speed, self._buffer_frames, playlist=bool(playlist)
+        )
         cmd = self._build_command(request, start, self._speed)
         logging.debug("[FFmpeg] Starting: %s", self._printable(cmd))
         try:
@@ -675,6 +914,12 @@ class FFmpegEngine:
             if name == "FFmpegPump":
                 session.pump_thread = thread
             thread.start()
+        if session.playlist:
+            watchdog = threading.Thread(
+                target=self._watch_start, args=(session,), name="FFmpegWatchdog", daemon=True
+            )
+            session.threads.append(watchdog)
+            watchdog.start()
 
     @staticmethod
     def _printable(cmd: List[str]) -> str:
@@ -739,13 +984,13 @@ class FFmpegEngine:
                 line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
                 if not line.strip():
                     continue
+                if session.playlist and not audio_seen and _HTTP_DENIAL_RE.search(line):
+                    session.http_denials += 1
+                notice = classify_network_notice(line)
+                line = redact_notice(line)
                 session.stderr_tail.append(line)
-                if (
-                    session.network_notices < MAX_NETWORK_NOTICES_PER_STREAM
-                    and _NETWORK_NOTICE_RE.search(line)
-                ):
-                    session.network_notices += 1
-                    logging.warning(f"[FFmpeg] Stream notice: {line.strip()[:300]}")
+                if notice is not None:
+                    self._log_network_notice(session, line, *notice)
                 if line.startswith("Input #0"):
                     in_input, in_metadata = True, False
                     continue
@@ -771,6 +1016,7 @@ class FFmpegEngine:
                     in_metadata = False
                     if not audio_seen and "Audio:" in line:
                         audio_seen = True
+                        session.stream_ready = True
                         self._emit("audio-reconfig")
                         if not metadata_done:
                             metadata_done = True
@@ -783,6 +1029,22 @@ class FFmpegEngine:
                         session.metadata[match.group(1).strip()] = match.group(2).strip()
         except (OSError, ValueError):
             pass
+
+    @staticmethod
+    def _log_network_notice(session: _Session, line: str, level: int, kind: str) -> None:
+        """Log one (already redacted) network notice at the level its kind deserves."""
+        text = line.strip()[:300]
+        if _RECONNECT_NOTICE_RE.search(line):
+            session.reconnects += 1
+        if level >= logging.WARNING:
+            if session.network_notices >= MAX_NETWORK_NOTICES_PER_STREAM:
+                return
+            session.network_notices += 1
+            logging.log(level, f"[FFmpeg] Stream notice: {text}")
+            return
+        session.transient_notices += 1
+        if session.transient_notices <= MAX_NETWORK_NOTICES_PER_STREAM:
+            logging.log(level, f"[FFmpeg] Stream notice ({kind}): {text}")
 
     def _publish_metadata(self, session: _Session) -> None:
         if not self._on_metadata or session.cancelled.is_set():
@@ -831,57 +1093,76 @@ class FFmpegEngine:
                 continue
         return False
 
+    def _pump_wait(self, session: _Session, delay: float) -> bool:
+        """Wait ``delay`` seconds for the next frame's turn; True when the session was cancelled."""
+        return session.cancelled.wait(delay)
+
     def _pump(self, session: _Session) -> None:
+        clock = self._clock
+        stats = session.stats
         # Wait for a small prebuffer so playback starts without crackling.
         while (
             session.buffer.qsize() < PREBUFFER_FRAMES
             and session.returncode is None
             and not session.cancelled.is_set()
+            and not session.abort_reason
         ):
             time.sleep(0.01)
-        base: Optional[float] = None
-        sent_since_base = 0
-        last_data = time.monotonic()
+        timeline = _PumpTimeline()
+        last_data = clock()
         underrun_since: Optional[float] = None
+
+        def restart_timeline(reason: str) -> None:
+            if timeline.anchored:
+                stats.note_reset(reason)
+            timeline.reset()
+            stats.break_gap()
+
         while not session.cancelled.is_set():
+            if session.abort_reason:
+                self._end_aborted(session)
+                return
             if not self._run_event.is_set():
                 self._close_sink()
-                base = None
+                restart_timeline("pause")
                 while not self._run_event.wait(0.1):
                     if session.cancelled.is_set():
                         return
-                last_data = time.monotonic()
+                last_data = clock()
                 continue
+            depth = session.buffer.qsize()
+            waited_from = clock()
             try:
                 frame = session.buffer.get(timeout=0.1)
             except queue.Empty:
-                base = None
+                stats.note_wait(clock() - waited_from)
+                restart_timeline("empty buffer")
                 if underrun_since is None and session.returncode is None:
                     underrun_since = last_data
-                if time.monotonic() - last_data > UNDERRUN_RELEASE_SECONDS:
+                if clock() - last_data > UNDERRUN_RELEASE_SECONDS:
                     self._close_sink()
                 continue
             if frame is None:
                 break
-            last_data = time.monotonic()
+            last_data = clock()
+            stats.note_get(last_data - waited_from, depth)
             if underrun_since is not None:
                 self._note_underrun(session, last_data - underrun_since)
                 underrun_since = None
+                restart_timeline("underrun")
                 self._rebuffer(session)
-                last_data = time.monotonic()
-            now = time.monotonic()
-            if base is None:
-                base, sent_since_base = now, 0
-            due = base + sent_since_base * FRAME_SECONDS - SINK_LEAD_SECONDS
-            delay = due - now
+                last_data = clock()
+            now = clock()
+            delay = timeline.due(now) - now
             if delay < -LATE_FRAME_THRESHOLD_SECONDS:
                 self._note_late_frame(session, -delay)
             if delay > 0:
-                if session.cancelled.wait(delay):
+                if self._pump_wait(session, delay):
                     return
-            elif delay < -0.5:
-                base, sent_since_base = now, 0
-            sent_since_base += 1
+            elif delay < -TIMELINE_RESET_LATENESS_SECONDS:
+                restart_timeline("lateness")
+                timeline.due(now)  # this frame starts the new timeline
+            timeline.advance()
             target = volume_to_gain(self._volume, self._volume_curve)
             fade = self._fade
             if fade is not None and fade.session_id == session.id:
@@ -890,12 +1171,74 @@ class FFmpegEngine:
             self._last_gain = target
             if session.cancelled.is_set():
                 return
+            write_started = clock()
             self._write(frame)
+            stats.note_write(write_started, clock(), self._sink_call_seconds)
             session.sent_frames += 1
             if not session.audio_started:
                 session.audio_started = True
                 self._emit("playback-restart")
         self._finish(session)
+
+    # ------------------------------------------------------------ start watchdog
+
+    @staticmethod
+    def _stalled_start_reason(session: _Session, elapsed: float) -> str:
+        """Why a playlist stream that has not produced audio yet should be given up ("" = wait).
+
+        Only playlist streams are judged, and only until the first audio: a broadcast that played
+        and then gets one refused segment is the player's business, and so is every ordinary file.
+        """
+        if not session.playlist or session.stream_ready or session.audio_started:
+            return ""
+        if session.http_denials >= PLAYLIST_DENIAL_LIMIT:
+            return (
+                f"the server refused the stream {session.http_denials} times before any audio"
+            )
+        if elapsed >= PLAYLIST_START_TIMEOUT_SECONDS:
+            return f"no audio arrived {int(elapsed)} s after the start"
+        return ""
+
+    def _watch_start(self, session: _Session) -> None:
+        """Runs beside a playlist stream until its first audio (or until it is stopped)."""
+        started = time.monotonic()
+        while not session.cancelled.wait(WATCHDOG_INTERVAL_SECONDS):
+            if session.audio_started or session.stream_ready or session.abort_reason:
+                return
+            if not self._run_event.is_set():
+                started = time.monotonic()  # a pause is not a stall
+                continue
+            reason = self._stalled_start_reason(session, time.monotonic() - started)
+            if reason:
+                self._abort_stalled(session, reason)
+                return
+
+    def _abort_stalled(self, session: _Session, reason: str) -> None:
+        """Give a stream up and report it as a failed stream, once.
+
+        Does nothing when ``session`` is not the current stream any more (stopped, replaced or
+        already ended), so a late watchdog can never report an old stream.
+        """
+        with self._lock:
+            if self._session is not session or session.abort_reason:
+                return
+            session.abort_reason = reason
+        self._end_aborted(session)
+
+    def _end_aborted(self, session: _Session) -> None:
+        with self._lock:
+            if self._session is not session:
+                return
+            self._session = None
+        self._last_position = session.position
+        reason = session.abort_reason or "stream given up"
+        details = " | ".join(list(session.stderr_tail)[-4:])
+        error = f"{reason}: {details}" if details else reason
+        logging.warning(f"[FFmpeg] Giving up on a stream: {error}")
+        self._kill(session)
+        self._cancel_fade(FADE_ENDED)
+        self._close_sink()
+        self._notify_end_async(END_ERROR, error)
 
     @staticmethod
     def _note_underrun(session: _Session, stalled: float) -> None:
@@ -917,7 +1260,8 @@ class FFmpegEngine:
             session.last_late_log = now
             logging.warning(
                 f"[FFmpeg] Audio is reaching the sink late: {session.late_frames} late frames "
-                f"so far (worst {session.max_late * 1000:.0f} ms) at {session.position:.1f} s into the track."
+                f"so far (worst {session.max_late * 1000:.0f} ms) at {session.position:.1f} s into the track. "
+                f"Pump: {session.stats.describe()}."
             )
 
     @staticmethod
@@ -939,7 +1283,14 @@ class FFmpegEngine:
             logging.info(
                 f"[FFmpeg] Stall summary: {session.underruns} underruns "
                 f"({session.underrun_seconds:.2f} s without audio), {session.late_frames} late frames "
-                f"(worst {session.max_late * 1000:.0f} ms), {self._dropped_frames} frames dropped by the sink so far."
+                f"(worst {session.max_late * 1000:.0f} ms), {self._dropped_frames} frames dropped by the sink so far. "
+                f"Pump: {session.stats.describe()}."
+            )
+        if session.transient_notices:
+            logging.info(
+                f"[FFmpeg] Network notices during this stream: {session.transient_notices} "
+                f"({session.reconnects} reconnects announced by ffmpeg); see the next line if it "
+                "ended with an error."
             )
         with self._lock:
             if self._session is not session:
@@ -965,6 +1316,7 @@ class FFmpegEngine:
 
     def _write(self, frame: bytes) -> None:
         with self._sink_lock:
+            call_started = self._clock()
             try:
                 ok = self._sink.write(frame, SAMPLE_RATE, CHANNELS)
                 if not ok and not self._sink_failing:
@@ -975,6 +1327,7 @@ class FFmpegEngine:
                 if self._sink_exceptions == 1:
                     logging.error("[FFmpeg] audio sink failed (further errors are counted, not logged)", exc_info=True)
                 ok = False
+            self._sink_call_seconds = self._clock() - call_started
             if ok:
                 self._sink_open = True
                 self._sink_failing = False

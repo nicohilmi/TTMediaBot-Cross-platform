@@ -1338,6 +1338,18 @@ msgstr "عنوان غير معروف"
 msgid "Unknown"
 msgstr "غير معروف"
 
+#: bot/commands/__init__.py
+msgid "Cancelled."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "Preparing playback..."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "The bot is shutting down"
+msgstr ""
+
 #~ msgid ""
 #~ "QUERY Plays tracks found for the "
 #~ "query. If no query is given, plays"

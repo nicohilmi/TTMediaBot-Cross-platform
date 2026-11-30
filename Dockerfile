@@ -1,14 +1,8 @@
-FROM python:3.10.12-slim-bullseye
+FROM python:3.12-slim-bookworm
 
-# Fix Debian Bullseye repositories and expired metadata
-RUN echo "deb http://deb.debian.org/debian bullseye main" > /etc/apt/sources.list \
-    && echo "deb http://deb.debian.org/debian bullseye-updates main" >> /etc/apt/sources.list \
-    && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until
-
-# Install system dependencies (matching install.sh)
+# Install system dependencies (matching install.sh). FFmpeg is used by the player and by yt-dlp.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
-    gnupg \
     git \
     p7zip-full \
     libasound2 \
@@ -22,20 +16,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
        fi \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js LTS (matching install.sh)
-RUN mkdir -p /etc/apt/keyrings \
-    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
-    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
-    && apt-get update \
-    && apt-get install -y nodejs \
-    && rm -rf /var/lib/apt/lists/*
-
-# Clone and compile the Node.js bgutil provider server
-RUN git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /opt/bgutil-provider \
-    && cd /opt/bgutil-provider/server \
-    && npm ci \
-    && npx tsc
-
 # Create user
 RUN useradd -ms /bin/bash ttbot
 
@@ -43,36 +23,20 @@ RUN useradd -ms /bin/bash ttbot
 WORKDIR /home/ttbot/TTMediaBot
 
 # Add current directory to LD_LIBRARY_PATH so libTeamTalk5.so is found
-# Add current directory to LD_LIBRARY_PATH so libTeamTalk5.so is found
 ENV LD_LIBRARY_PATH=/home/ttbot/TTMediaBot:/home/ttbot/TTMediaBot/TeamTalk_DLL:$LD_LIBRARY_PATH
-
-# In Docker the YouTube bridge is the shared ttmediabot-youtube container; the
-# bot must not start a second copy of it on the host network.
-ENV YOUTUBE_BRIDGE_AUTOSTART=0
 
 # Copy requirements
 COPY requirements.txt .
 
-# Install Python dependencies (Cacheable)
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir "httpx[http2]>=0.28.1"
-
-# Keep the moving YouTube.js main branch in its own Docker cache layer.
-# Rebuilds reuse it; menu option 7 removes the layer and fetches main again.
-COPY youtube_bridge/package.json youtube_bridge/package.json
-RUN npm install --prefix youtube_bridge --omit=dev
-
-# Build argument to bust cache for core code and frequently-changing tools
+# Build argument to bust the cache: a new value reinstalls the dependencies at their newest allowed
+# versions (yt-dlp must follow YouTube's changes).
 ARG CACHEBUST=1
 
-# Re-copy requirements just in case we need it below the cache line
-COPY requirements.txt .
-
-# Refresh Python dependencies on every build
+# requirements.txt is the only source of the Python dependencies, "httpx[http2]" and "deno" included.
+# "deno" is the JavaScript runtime yt-dlp uses to solve YouTube's player challenges; the PyPI
+# package installs the executable next to python.
 RUN pip install --no-cache-dir -U pip setuptools wheel \
-    && pip install --no-cache-dir -U -r requirements.txt \
-    && pip install --no-cache-dir "httpx[http2]>=0.28.1"
+    && pip install --no-cache-dir -U -r requirements.txt
 
 # Copy project files
 COPY . .
@@ -87,9 +51,6 @@ RUN chown -R ttbot:ttbot /home/ttbot/TTMediaBot \
 # Switch to user
 USER ttbot
 
-# Run additional tools (as per original Dockerfile and README context)
-# Run additional tools (as per original Dockerfile and README context)
-# Run additional tools (as per original Dockerfile and README context)
 RUN python tools/compile_locales.py
 
 # Command to run the bot via entrypoint

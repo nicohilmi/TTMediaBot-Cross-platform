@@ -7,8 +7,8 @@ CONFIG_SOURCE="config.json"
 
 # Configuration
 BOT_IMAGE="ttmediabot"
-YOUTUBE_SERVICE_NAME="ttmediabot-youtube"
-YOUTUBE_BRIDGE_URL="http://127.0.0.1:4417"
+# Container of the old shared YouTube service (YouTube.js bridge). It no longer exists; an old one is removed.
+LEGACY_YOUTUBE_CONTAINER="ttmediabot-youtube"
 
 # Auto-elevate to root via sudo if needed
 if [ "$EUID" -ne 0 ]; then
@@ -121,66 +121,6 @@ install_dependencies() {
 install_dependencies
 
 
-create_shared_youtube_service() {
-    docker rm -f "$YOUTUBE_SERVICE_NAME" >/dev/null 2>&1 || true
-    docker create \
-        --name "$YOUTUBE_SERVICE_NAME" \
-        -p "127.0.0.1:4417:4417" \
-        --label "role=ttmediabot-infrastructure" \
-        --restart always \
-        -e "TTMEDIABOT_BOTS_ROOT=/bots" \
-        -e "YOUTUBE_BRIDGE_HOST=0.0.0.0" \
-        -v "${BOTS_ROOT}:/bots:ro" \
-        --entrypoint /bin/bash \
-        "$BOT_IMAGE" \
-        /home/ttbot/TTMediaBot/youtube_services.sh >/dev/null
-}
-
-start_shared_youtube_service() {
-    docker start "$YOUTUBE_SERVICE_NAME" >/dev/null
-    echo -n "Waiting for shared YouTube service"
-    for _ in $(seq 1 60); do
-        if curl -fsS "$YOUTUBE_BRIDGE_URL/health" >/dev/null 2>&1; then
-            echo -e " [ ${GREEN}OK${NC} ]"
-            return 0
-        fi
-        if [ "$(docker inspect -f '{{.State.Running}}' "$YOUTUBE_SERVICE_NAME" 2>/dev/null)" != "true" ]; then
-            break
-        fi
-        echo -n "."
-        sleep 0.5
-    done
-    echo -e " [ ${RED}FAILED${NC} ]"
-    docker logs --tail 30 "$YOUTUBE_SERVICE_NAME" 2>&1
-    return 1
-}
-
-shared_youtube_mount_is_current() {
-    local bot_dir bot_name
-
-    for bot_dir in "$BOTS_ROOT"/*; do
-        [ -d "$bot_dir" ] || continue
-        bot_name=$(basename "$bot_dir")
-        docker exec "$YOUTUBE_SERVICE_NAME" test -d "/bots/$bot_name"
-        return
-    done
-
-    return 0
-}
-
-ensure_shared_youtube_service() {
-    if ! docker inspect "$YOUTUBE_SERVICE_NAME" >/dev/null 2>&1; then
-        create_shared_youtube_service || return 1
-    fi
-    start_shared_youtube_service || return 1
-
-    if ! shared_youtube_mount_is_current; then
-        echo -e "${YELLOW}Shared YouTube service has a stale bots mount; recreating it...${NC}"
-        create_shared_youtube_service || return 1
-        start_shared_youtube_service
-    fi
-}
-
 # Function: Recreate Bot Containers
 recreate_bot_containers() {
     echo -e "${YELLOW}Recreating containers with the new image...${NC}"
@@ -210,7 +150,6 @@ recreate_bot_containers() {
                 --name "${bot_name}" \
                 --network host \
                 -e "TTBOT_INSTANCE=${bot_name}" \
-                -e "YOUTUBE_BRIDGE_URL=${YOUTUBE_BRIDGE_URL}" \
                 --label "role=ttmediabot" \
                 --restart always \
                 -v "${d}:/home/ttbot/TTMediaBot/data" \
@@ -286,9 +225,7 @@ force_rebuild_image() {
          fi
          
          # Recreate containers to use new image
-         create_shared_youtube_service || return
          recreate_bot_containers
-         start_shared_youtube_service || return
          
          if [ ! -z "$RUNNING_NAMES" ]; then
              echo -e "${YELLOW}Restarting active bots...${NC}"
@@ -591,7 +528,6 @@ create_bot() {
         --name "${current_bot_name}" \
         --network host \
         -e "TTBOT_INSTANCE=${current_bot_name}" \
-        -e "YOUTUBE_BRIDGE_URL=${YOUTUBE_BRIDGE_URL}" \
         --label "role=ttmediabot" \
         --restart always \
         -v "${CURRENT_BOT_DIR}:/home/ttbot/TTMediaBot/data" \
@@ -609,7 +545,6 @@ create_bot() {
     echo ""
     echo -e "${YELLOW}Starting all bots in parallel...${NC}"
     # Start all newly created bots in parallel
-    ensure_shared_youtube_service || return
     docker start $(docker ps -a -q -f "label=role=ttmediabot" -f "status=created") 2>/dev/null
     
     echo -e "${GREEN}Creation completed! $total_bots bot(s) created and started.${NC}"
@@ -1378,7 +1313,6 @@ duplicate_bot() {
                 --name "${current_bot_name}" \
                 --network host \
                 -e "TTBOT_INSTANCE=${current_bot_name}" \
-                -e "YOUTUBE_BRIDGE_URL=${YOUTUBE_BRIDGE_URL}" \
                 --label "role=ttmediabot" \
                 --restart always \
                 -v "${CURRENT_BOT_DIR}:/home/ttbot/TTMediaBot/data" \
@@ -1395,7 +1329,6 @@ duplicate_bot() {
         echo ""
         echo -e "${YELLOW}Starting all bots in parallel...${NC}"
         # Start all newly created bots in parallel
-        ensure_shared_youtube_service || return
         docker start $(docker ps -a -q -f "label=role=ttmediabot" -f "status=created") 2>/dev/null
         
         echo -e "${GREEN}Duplication completed! $total_bots bot(s) created and started.${NC}"
@@ -1636,12 +1569,6 @@ restore_bots() {
     
     if [ $? -eq 0 ]; then
         echo -e "${GREEN}Extraction completed!${NC}"
-        echo -e "${YELLOW}Refreshing the shared YouTube service mount...${NC}"
-        create_shared_youtube_service || {
-            echo -e "${RED}Could not recreate the shared YouTube service.${NC}"
-            read -p "Press Enter to continue..."
-            return
-        }
         echo -e "${YELLOW}Recreating bot containers from restored configs...${NC}"
         
         # We need to recreate containers
@@ -1650,11 +1577,6 @@ restore_bots() {
         # Start them
         echo -e "${YELLOW}Starting restored bots...${NC}"
         docker start $(docker ps -a -q -f "label=role=ttmediabot") >/dev/null 2>&1
-        start_shared_youtube_service || {
-            echo -e "${RED}Bots were restored, but the shared YouTube service failed to start.${NC}"
-            read -p "Press Enter to continue..."
-            return
-        }
         
         echo -e "${GREEN}Restore completed and bots started!${NC}"
     else
@@ -1731,31 +1653,6 @@ clear_bot_caches() {
     read -p "Press Enter to continue..."
 }
 
-# Function: Clear YouTube Bridge Cache
-clear_youtube_bridge_cache() {
-    header
-    echo -e "${YELLOW} --- Clear YouTube Bridge Cache --- ${NC}"
-    echo "This will clear in-memory and on-disk search & stream caches."
-    echo ""
-    read -p "Are you sure you want to clear YouTube Bridge cache? (y/N): " confirm
-    if [[ ! "$confirm" =~ ^[yY]$ ]]; then
-        return
-    fi
-
-    echo ""
-    echo "Clearing YouTube Bridge persistent cache..."
-    rm -f "${SCRIPT_DIR}/youtube_bridge/bridge_cache.json" 2>/dev/null || true
-    
-    if docker inspect "$YOUTUBE_SERVICE_NAME" >/dev/null 2>&1; then
-        docker exec "$YOUTUBE_SERVICE_NAME" rm -f /home/ttbot/TTMediaBot/youtube_bridge/bridge_cache.json 2>/dev/null || true
-        echo "Restarting YouTube Bridge service to flush RAM..."
-        docker restart "$YOUTUBE_SERVICE_NAME" >/dev/null 2>&1 || true
-    fi
-
-    echo -e "${GREEN}YouTube Bridge cache cleared successfully!${NC}"
-    read -p "Press Enter to continue..."
-}
-
 # Function: Manage Bots
 manage_bots() {
     # Show menu once
@@ -1774,8 +1671,7 @@ manage_bots() {
         echo "10. Backup / Restore Bots"
         echo "11. Clear All Bot Logs"
         echo "12. Clear All Bot Cache Files"
-        echo "13. Clear YouTube Bridge Cache"
-        echo "14. Return to Main Menu"
+        echo "13. Return to Main Menu"
         echo ""
         read -p "Choose an option: " opt_manage
         
@@ -1844,10 +1740,6 @@ manage_bots() {
                 header
                 ;;
             13)
-                clear_youtube_bridge_cache
-                header
-                ;;
-            14)
                 return
                 ;;
             *)
@@ -1865,11 +1757,7 @@ if [ -f "$SCRIPT_DIR/update.sh" ]; then
 fi
 
 build_image
-if docker run --rm --entrypoint test "$BOT_IMAGE" -f /home/ttbot/TTMediaBot/youtube_services.sh; then
-    ensure_shared_youtube_service || exit 1
-else
-    echo -e "${YELLOW}Shared YouTube service requires an image rebuild (option 3).${NC}"
-fi
+docker rm -f "$LEGACY_YOUTUBE_CONTAINER" >/dev/null 2>&1 || true
 
 # Main Menu
 mkdir -p "$BOTS_ROOT"
@@ -1884,8 +1772,7 @@ while true; do
     echo "5. Check for Updates"
     echo "6. Enable/Disable Auto-Updates"
     echo "7. Clean Docker Cache (Unused)"
-    echo "8. Manage Shared YouTube Servers"
-    echo "9. Exit"
+    echo "8. Exit"
     echo ""
     read -p "Choose an option: " option
     
@@ -1934,15 +1821,6 @@ while true; do
             header
             ;;
         8)
-            if [ -f "$SCRIPT_DIR/youtube_server_manager.sh" ]; then
-                bash "$SCRIPT_DIR/youtube_server_manager.sh"
-            else
-                echo -e "${RED}youtube_server_manager.sh not found.${NC}"
-                read -p "Press Enter to continue..."
-            fi
-            header
-            ;;
-        9)
             echo "Exiting..."
             exit 0
             ;;

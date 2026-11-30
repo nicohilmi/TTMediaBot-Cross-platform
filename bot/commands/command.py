@@ -10,6 +10,16 @@ if TYPE_CHECKING:
     from bot.commands import CommandProcessor
 
 
+# How long a command that asked for a follow-up message (dlp: "send the link", ads: "send 1 or 2")
+# waits for it. After that the next message is an ordinary message again.
+PENDING_TTL_SECONDS = 120.0
+PENDING_DLP = "dlp"
+PENDING_ADS = "ads"
+# What cancels a pending request. A bare "c" only counts while a request is pending; otherwise it is
+# the command that selects a track.
+PENDING_CANCEL_WORDS = ("/c", "c")
+
+
 class Command:
     def __init__(self, command_processor: CommandProcessor):
         self._bot = command_processor.bot
@@ -29,15 +39,10 @@ class Command:
     def help(self) -> str:
         return self.translator.translate("help text not found")
 
-    def run_async(self, func: Callable[..., None], *args: Any, **kwargs: Any) -> None:
-        task = Task(id(self), func, args, kwargs)
-        self._task_processor.task_queue.put(task)
-        function_name = getattr(func, "__qualname__", repr(func))
-        logging.info(
-            "[PlaybackTiming] task_queued "
-            f"function={function_name!r} "
-            f"pending_tasks={self._task_processor.task_queue.qsize()}"
-        )
+    def run_async(self, func: Callable[..., None], *args: Any, **kwargs: Any) -> Task:
+        """Queue ``func`` as a background task. It runs to its end; a later command does not
+        cancel it. The returned task can be cancelled explicitly (``task.cancel()``) until it starts."""
+        return self._task_processor.submit(Task(func, args, kwargs))
 
     def send_message_async(self, *args: Any, **kwargs: Any) -> None:
         import threading

@@ -1270,3 +1270,15 @@ msgstr ""
 #: bot/player/__init__.py
 msgid "The live stream \"{name}\" has ended."
 msgstr ""
+
+#: bot/commands/__init__.py
+msgid "Cancelled."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "Preparing playback..."
+msgstr ""
+
+#: bot/commands/user_commands.py
+msgid "The bot is shutting down"
+msgstr ""

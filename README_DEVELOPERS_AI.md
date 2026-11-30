@@ -14,7 +14,7 @@ it the whole bot and say "check everything".**
 A request such as *"check all the files of this bot and fix the bugs"* fails for
 predictable reasons:
 
-- The bot is about 11,000 lines of Python plus a Node.js bridge. The AI cannot hold it
+- The bot is about 11,000 lines of Python. The AI cannot hold it
   all in mind, so it skims, and it fills the gaps with guesses. Those guesses are what
   people call hallucinations: a function that does not exist, a config option nobody
   wrote, a "bug" that is really a design decision.
@@ -122,7 +122,7 @@ Point it at the smallest area that matches the symptom.
 | :--- | :--- |
 | Wrong or skipped song, stream errors, retries | `bot/player/__init__.py` (`on_end_file`, `_retry_failed_stream`), `bot/player/track.py` |
 | Audio stutters, stalls, crackling | `bot/player/ffmpeg_engine.py` (`_pump`, `_read_stderr`, `_write`) |
-| Search returns the wrong item | `bot/services/yt.py`, `bot/services/ytm.py`, `bot/services/result_filter.py`, `youtube_bridge/server.mjs` |
+| Search returns the wrong item | `bot/services/yt.py`, `bot/services/ytm.py`, `bot/services/youtube_search.py`, `bot/services/yt_dlp_client.py`, `bot/services/result_filter.py` |
 | Autoplay / recommendations | `_fetch_autoplay_sync` in `yt.py` and `ytm.py` |
 | A chat command misbehaves | `bot/commands/` (`user_commands.py`, `admin_commands.py`, `__init__.py`) |
 | TeamTalk connection, messages | `bot/TeamTalk/`, `TeamTalkPy/TeamTalk5.py` |
@@ -151,7 +151,7 @@ Point it at the smallest area that matches the symptom.
 - **Keep the line endings.** Some files use CRLF (`bot/commands/__init__.py`,
   `bot/TeamTalk/__init__.py`) and `bot/player/track.py` mixes both. Tell the AI to keep
   each file's line endings, or the whole file shows as changed in git.
-- **Python 3.15 rules (the bot supports 3.10 to 3.15).** Never call `load_module()`
+- **Python 3.15 rules (the bot supports 3.11 to 3.15).** Never call `load_module()`
   (removal list of 3.15): use `bot.utils.load_python_module()`. Never write the `lazy`
   keyword; a module that wants lazy imports declares `__lazy_modules__ = ["name"]`
   *before* the imports (a plain list on older versions). `tests/test_python_compat.py`

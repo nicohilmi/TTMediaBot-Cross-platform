@@ -17,8 +17,7 @@ if [ -f "$REAL_USER_HOME/.ssh/id_ed25519" ]; then
 fi
 
 BOT_IMAGE="ttmediabot"
-YOUTUBE_SERVICE_NAME="ttmediabot-youtube"
-YOUTUBE_BRIDGE_URL="http://127.0.0.1:4417"
+LEGACY_YOUTUBE_CONTAINER="ttmediabot-youtube"  # the old shared YouTube.js service; removed if present
 UPDATE_LOCK_FILE="/tmp/ttmediabot_update.lock"
 
 # Auto-elevate to root via sudo if needed
@@ -74,56 +73,13 @@ header() {
     echo ""
 }
 
-create_shared_youtube_service() {
-    docker rm -f "$YOUTUBE_SERVICE_NAME" >/dev/null 2>&1 || true
-    docker create \
-        --name "$YOUTUBE_SERVICE_NAME" \
-        -p "127.0.0.1:4417:4417" \
-        --label "role=ttmediabot-infrastructure" \
-        --restart always \
-        -e "TTMEDIABOT_BOTS_ROOT=/bots" \
-        -e "YOUTUBE_BRIDGE_HOST=0.0.0.0" \
-        -v "${BOTS_ROOT}:/bots:ro" \
-        --entrypoint /bin/bash \
-        "$BOT_IMAGE" \
-        /home/ttbot/TTMediaBot/youtube_services.sh >/dev/null
-}
-
-start_shared_youtube_service() {
-    docker start "$YOUTUBE_SERVICE_NAME" >/dev/null
-    echo -n "Waiting for shared YouTube service"
-    for _ in $(seq 1 60); do
-        if curl -fsS "$YOUTUBE_BRIDGE_URL/health" >/dev/null 2>&1; then
-            echo -e " [ ${GREEN}OK${NC} ]"
-            return 0
-        fi
-        if [ "$(docker inspect -f '{{.State.Running}}' "$YOUTUBE_SERVICE_NAME" 2>/dev/null)" != "true" ]; then
-            break
-        fi
-        echo -n "."
-        sleep 0.5
-    done
-    echo -e " [ ${RED}FAILED${NC} ]"
-    docker logs --tail 30 "$YOUTUBE_SERVICE_NAME" 2>&1
-    return 1
-}
-
-shared_youtube_service_supported() {
-    docker image inspect "$BOT_IMAGE" >/dev/null 2>&1 \
-        && docker run --rm --entrypoint test "$BOT_IMAGE" \
-            -f /home/ttbot/TTMediaBot/youtube_services.sh
-}
-
-reconcile_shared_youtube_service() {
-    if ! shared_youtube_service_supported; then
-        return 0
+remove_legacy_youtube_service() {
+    # YouTube is handled inside each bot (yt-dlp) now; the shared container of the old
+    # YouTube.js bridge is not needed and is removed when an older install left one behind.
+    if docker inspect "$LEGACY_YOUTUBE_CONTAINER" >/dev/null 2>&1; then
+        echo -e "${YELLOW}Removing the old shared YouTube service container...${NC}"
+        docker rm -f "$LEGACY_YOUTUBE_CONTAINER" >/dev/null 2>&1 || true
     fi
-    if curl -fsS "$YOUTUBE_BRIDGE_URL/health" >/dev/null 2>&1; then
-        return 0
-    fi
-
-    echo -e "${YELLOW}Shared YouTube service is unavailable. Recreating it...${NC}"
-    create_shared_youtube_service && start_shared_youtube_service
 }
 
 # Function: Recreate Bot Containers
@@ -155,7 +111,6 @@ recreate_bot_containers() {
                 --name "${bot_name}" \
                 --network host \
                 -e "TTBOT_INSTANCE=${bot_name}" \
-                -e "YOUTUBE_BRIDGE_URL=${YOUTUBE_BRIDGE_URL}" \
                 --label "role=ttmediabot" \
                 --restart always \
                 -v "${d}:/home/ttbot/TTMediaBot/data" \
@@ -213,9 +168,7 @@ perform_image_rebuild() {
          fi
          
          # Recreate containers to use new image
-         create_shared_youtube_service || exit 1
          recreate_bot_containers
-         start_shared_youtube_service || exit 1
          
          if [ ! -z "$RUNNING_NAMES" ]; then
              echo "$RUNNING_NAMES" | while read -r name; do
@@ -677,9 +630,8 @@ main() {
     install_deps_light || return $?
     update_and_fix_permissions "$@" || return $?
 
-    # A legacy updater can replace this script while continuing with its old
-    # in-memory functions. Reconcile infrastructure even when no rebuild remains.
-    reconcile_shared_youtube_service || return $?
+    # An install made before the move to yt-dlp may still have the old shared YouTube container.
+    remove_legacy_youtube_service
     
     # The user mandated that service configuration MUST run every time
     # but not block the flow (implemented via --no-block inside the function).

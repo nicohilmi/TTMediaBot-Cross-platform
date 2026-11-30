@@ -37,7 +37,7 @@ def load_python_module(name: str, path: str) -> ModuleType:
     ``SourceFileLoader(...).load_module()`` is deprecated since Python 3.6 and is on
     the removal list of Python 3.15. ``spec_from_file_location`` + ``exec_module`` is
     the replacement the Python documentation names; it works on every version the bot
-    supports (3.10 to 3.15) and registers the module in ``sys.modules`` like before.
+    supports (3.11 to 3.15) and registers the module in ``sys.modules`` like before.
     """
     is_package = os.path.basename(path) == "__init__.py"
     spec = importlib.util.spec_from_file_location(

@@ -25,17 +25,6 @@ fi
 
 echo "TTMediaBot Auto-Updater started. Checking every 20 seconds..."
 
-YOUTUBE_BRIDGE_URL="http://127.0.0.1:4417"
-RECOVERY_BACKOFFS=(20 40 80 160 300)
-RECOVERY_FAILURES=0
-NEXT_RECOVERY_AT=0
-
-shared_youtube_service_supported() {
-    $SUDO docker image inspect ttmediabot >/dev/null 2>&1 \
-        && $SUDO docker run --rm --entrypoint test ttmediabot \
-            -f /home/ttbot/TTMediaBot/youtube_services.sh
-}
-
 # Cleanup function
 cleanup() {
     echo "$(date): Auto-Updater shutting down..."
@@ -56,24 +45,6 @@ is_behind_remote() {
     if [ "$local_h" == "$remote_h" ]; then return 1; fi
     # Hashes differ = remote has changed = we need to update
     return 0
-}
-
-reset_recovery_backoff() {
-    RECOVERY_FAILURES=0
-    NEXT_RECOVERY_AT=0
-}
-
-schedule_recovery_retry() {
-    local index=$RECOVERY_FAILURES
-    local last_index=$((${#RECOVERY_BACKOFFS[@]} - 1))
-    if [ "$index" -gt "$last_index" ]; then
-        index=$last_index
-    fi
-
-    local delay=${RECOVERY_BACKOFFS[$index]}
-    RECOVERY_FAILURES=$((RECOVERY_FAILURES + 1))
-    NEXT_RECOVERY_AT=$(($(date +%s) + delay))
-    echo "$(date): Shared YouTube recovery failed. Retrying in ${delay}s."
 }
 
 while true; do
@@ -98,7 +69,6 @@ while true; do
 
     # 1. Update Detection Logic
     SHOULD_UPDATE=false
-    RECOVERY_ATTEMPT=false
     
     if [ -n "$REMOTE_HASH" ]; then
         if is_behind_remote "$LOCAL_HASH" "$REMOTE_HASH"; then
@@ -107,16 +77,6 @@ while true; do
         elif [ "$LOCAL_HASH" != "$RUNNING_HASH" ]; then
             echo "$(date): Local code ($LOCAL_HASH) does not match running image ($RUNNING_HASH). Syncing..."
             SHOULD_UPDATE=true
-        fi
-    fi
-
-    if shared_youtube_service_supported; then
-        if curl -fsS "$YOUTUBE_BRIDGE_URL/health" >/dev/null 2>&1; then
-            reset_recovery_backoff
-        elif [ "$(date +%s)" -ge "$NEXT_RECOVERY_AT" ]; then
-            echo "$(date): Shared YouTube service unavailable. Triggering recovery..."
-            SHOULD_UPDATE=true
-            RECOVERY_ATTEMPT=true
         fi
     fi
 
@@ -140,14 +100,6 @@ while true; do
         if [ "$HASH_BEFORE" != "$HASH_AFTER" ]; then
             echo "$(date): Code updated ($HASH_BEFORE -> $HASH_AFTER). Re-launching..."
             exec "$SCRIPT_DIR/auto_updater.sh"
-        fi
-
-        if [ "$RECOVERY_ATTEMPT" = true ] && [ "$UPDATE_EXIT" -ne 75 ]; then
-            if curl -fsS "$YOUTUBE_BRIDGE_URL/health" >/dev/null 2>&1; then
-                reset_recovery_backoff
-            else
-                schedule_recovery_retry
-            fi
         fi
     fi
     # Interruptible sleep: runs in background so SIGTERM can stop us immediately

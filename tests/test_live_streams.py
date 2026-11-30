@@ -1,6 +1,6 @@
 """Live broadcasts of YouTube (a TV channel, an event, a 24/7 stream) on the yt service.
 
-The bridge hands FFmpeg an HLS playlist for a broadcast. What happens in Python is checked here:
+yt-dlp hands FFmpeg an HLS playlist for a broadcast. What happens in Python is checked here:
 the service recognizes the live page of a channel, a broadcast is never replaced by another
 search result, and the player keeps a broadcast going when the connection drops, while a
 broadcast that is over is reported and left.
@@ -53,36 +53,42 @@ class YtServiceLiveTests(TestCase):
             translator=SimpleNamespace(translate=lambda value: value),
             player=SimpleNamespace(is_playlist=False),
         )
-        self.service._bridge = Mock()
+        self.service._client = Mock()
         self.service._fetch_autoplay_async = Mock()
 
     def get(self, url):
         return self.service._get_inner(url, None, False, time.perf_counter())
 
     def test_the_live_page_of_a_channel_is_one_video_not_a_playlist(self):
-        self.service._bridge.info.return_value = {
+        self.service._client.resolve.return_value = {
             "id": "dQw4w9WgXcQ",
             "title": "KOMPAS TV LIVE",
             "uploader": "KOMPASTV",
             "is_live": True,
             "webpage_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1900000000/index.m3u8",
+            "http_headers": {"User-Agent": "x"},
+            "format": "hls",
         }
         tracks = self.get("https://www.youtube.com/@KompasTV/live")
-        self.service._bridge.playlist.assert_not_called()
-        self.service._bridge.info.assert_called_once_with(url="https://www.youtube.com/@KompasTV/live")
+        self.service._client.playlist.assert_not_called()
+        self.service._client.resolve.assert_called_once_with(url="https://www.youtube.com/@KompasTV/live")
         self.assertEqual(len(tracks), 1)
         self.assertEqual(tracks[0].name, "KOMPAS TV LIVE - KOMPASTV")
         self.assertEqual(tracks[0].type, TrackType.Dynamic)  # the stream is looked up when it is played
         self.assertEqual(tracks[0]._url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ")  # not fetched yet
+        # an expiring media link is never kept in a queued track
+        for key in ("url", "http_headers", "format"):
+            self.assertNotIn(key, tracks[0].extra_info)
 
     def test_the_uploads_of_a_channel_are_still_a_playlist(self):
-        self.service._bridge.playlist.return_value = {"title": "Uploads", "uploader": "x", "entries": []}
+        self.service._client.playlist.return_value = {"title": "Uploads", "uploader": "x", "entries": []}
         self.get("https://www.youtube.com/@KompasTV")
-        self.service._bridge.playlist.assert_called_once()
-        self.service._bridge.info.assert_not_called()
+        self.service._client.playlist.assert_called_once()
+        self.service._client.resolve.assert_not_called()
 
     def test_a_resolved_broadcast_is_a_live_track(self):
-        self.service._bridge.resolve.return_value = {
+        self.service._client.resolve.return_value = {
             "url": "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1900000000/itag/91/index.m3u8",
             "title": "KOMPAS TV LIVE",
             "uploader": "KOMPASTV",

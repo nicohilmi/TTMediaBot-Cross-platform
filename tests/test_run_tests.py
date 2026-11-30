@@ -6,14 +6,13 @@ import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
 from tools import run_tests as rt
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIPPED_DIRECTORIES = {".git", "venv", "node_modules", "__pycache__"}
+SKIPPED_DIRECTORIES = {".git", "venv", "__pycache__"}
 
 
 def repository_files(pattern):
@@ -52,53 +51,65 @@ class SkipReportTests(TestCase):
         self.assertEqual(lines, ["    4 x bash is required", "    1 x no curl"])
 
 
-class NodeTestsTests(TestCase):
-    def fake_run(self, returncode, stdout):
-        seen = {}
+class PythonRunnerTests(TestCase):
+    """The runner is a plain ``unittest`` runner: no Node.js, and the exit code follows the result."""
 
-        def run(command, **kwargs):
-            seen["command"], seen["kwargs"] = command, kwargs
-            return SimpleNamespace(returncode=returncode, stdout=stdout)
+    class _Passing(TestCase):
+        def test_ok(self):
+            pass
 
-        run.seen = seen
-        return run
+    class _Failing(TestCase):
+        def test_broken(self):
+            self.fail("on purpose")
 
-    def test_without_node_the_tests_are_skipped_not_failed(self):
-        passed, reason = rt.run_node_tests(run=self.fake_run(0, ""), which=lambda name: None)
-        self.assertIsNone(passed)
-        self.assertIn("Node.js was not found", reason)
+    def suite_of(self, case):
+        import unittest
 
-    def test_a_passing_run_is_summarised(self):
-        run = self.fake_run(0, "ok 1 - a\n# tests 9\n# suites 0\n# pass 9\n# fail 0\n")
-        passed, summary = rt.run_node_tests(run=run, which=lambda name: "node")
-        self.assertTrue(passed)
-        self.assertEqual(summary, "9 tests, 0 failed")
-        self.assertEqual(run.seen["command"], ["node", "--test"])
-        self.assertEqual(Path(run.seen["kwargs"]["cwd"]), ROOT / "youtube_bridge")
+        return unittest.defaultTestLoader.loadTestsFromTestCase(case)
 
-    def test_the_summary_of_the_spec_reporter_is_read_too(self):
-        # Newer Node versions print "ℹ tests 9" instead of "# tests 9"; the summary used to show "?".
-        run = self.fake_run(0, "✔ a (1ms)\nℹ tests 9\nℹ suites 0\nℹ pass 9\nℹ fail 0\nℹ cancelled 0\n")
-        passed, summary = rt.run_node_tests(run=run, which=lambda name: "node")
-        self.assertTrue(passed)
-        self.assertEqual(summary, "9 tests, 0 failed")
-
-    def test_a_failing_run_fails(self):
-        run = self.fake_run(1, "not ok 3 - b\n# tests 9\n# pass 8\n# fail 1\n")
+    def run_quietly(self, case):
         shown = io.StringIO()
-        with contextlib.redirect_stdout(shown):
-            passed, summary = rt.run_node_tests(run=run, which=lambda name: "node")
-        self.assertIn("not ok 3 - b", shown.getvalue(), "the details of a failure must be shown")
-        self.assertFalse(passed)
-        self.assertEqual(summary, "9 tests, 1 failed")
+        with patch.object(rt.unittest.defaultTestLoader, "discover", return_value=self.suite_of(case)):
+            with contextlib.redirect_stderr(shown), contextlib.redirect_stdout(shown):
+                return rt.run_python_tests(0, False, None)
 
-    def test_node_that_cannot_start_fails(self):
-        def run(command, **kwargs):
-            raise OSError("not executable")
+    def test_the_runner_has_no_node_js_part(self):
+        self.assertFalse(hasattr(rt, "run_node_tests"))
+        source = (ROOT / "tools" / "run_tests.py").read_text(encoding="utf-8").lower()
+        self.assertNotIn("node --test", source)
+        self.assertNotIn("youtube_bridge", source)
+        self.assertNotIn("--no-node", source)
 
-        passed, summary = rt.run_node_tests(run=run, which=lambda name: "node")
+    def test_a_passing_suite_passes(self):
+        passed, summary = self.run_quietly(self._Passing)
+        self.assertTrue(passed)
+        self.assertIn("1 tests, 0 failed", summary)
+
+    def test_a_failing_test_is_reported(self):
+        passed, summary = self.run_quietly(self._Failing)
         self.assertFalse(passed)
-        self.assertIn("not executable", summary)
+        self.assertIn("1 failed", summary)
+
+    def test_main_returns_one_when_the_python_tests_fail(self):
+        with patch.object(rt, "missing_packages", return_value=[]):
+            with patch.object(rt, "run_python_tests", return_value=(False, "1 tests, 1 failed, 0 skipped")):
+                with contextlib.redirect_stdout(io.StringIO()) as shown:
+                    code = rt.main([])
+        self.assertEqual(code, 1)
+        self.assertIn("TESTS FAILED", shown.getvalue())
+
+    def test_main_returns_zero_when_the_python_tests_pass(self):
+        with patch.object(rt, "missing_packages", return_value=[]):
+            with patch.object(rt, "run_python_tests", return_value=(True, "1 tests, 0 failed, 0 skipped")):
+                with contextlib.redirect_stdout(io.StringIO()) as shown:
+                    code = rt.main([])
+        self.assertEqual(code, 0)
+        self.assertIn("ALL TESTS PASSED", shown.getvalue())
+
+    def test_missing_packages_stop_the_run_with_code_two(self):
+        with patch.object(rt, "missing_packages", return_value=[("bs4", "beautifulsoup4")]):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(rt.main([]), 2)
 
 
 class RunnerSmokeTests(TestCase):
@@ -119,12 +130,12 @@ class RunnerSmokeTests(TestCase):
         )
 
     def test_a_filtered_run_passes_and_says_so(self):
-        result = self.run_script("--no-node", "-k", "test_split_message")
+        result = self.run_script("-k", "test_split_message")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("ALL TESTS PASSED", result.stdout)
 
     def test_a_pattern_that_matches_nothing_is_a_failure(self):
-        result = self.run_script("--no-node", "-k", "no_test_has_this_name_xyz")
+        result = self.run_script("-k", "no_test_has_this_name_xyz")
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("TESTS FAILED", result.stdout)
         self.assertIn("no test was found", result.stdout)

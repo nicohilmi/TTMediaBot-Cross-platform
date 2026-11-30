@@ -16,7 +16,8 @@ from bot.player.enums import TrackType
 from bot.player.track import Track
 from bot.services import Service as _Service
 from bot.services.result_filter import looks_like_collection, pick_single_track_index
-from bot.services.youtube_bridge import YouTubeBridge
+from bot.services import youtube_search
+from bot.services.yt_dlp_client import YtDlpClient, is_auth_error
 from bot import errors
 
 
@@ -26,6 +27,15 @@ CHANNEL_LIVE_URL = re.compile(
     r"^https?://(?:www\.|m\.)?youtube\.com/(?:@[^/?#]+|channel/UC[\w-]{22}|c/[^/?#]+|user/[^/?#]+)/live/?(?:[?#].*)?$",
     re.IGNORECASE,
 )
+
+
+# Keys of a resolved stream that expire or describe one particular media link. They are not kept in
+# a track that is only waiting in the queue: the link is asked for again when the track is played.
+_STREAM_ONLY_KEYS = ("url", "http_headers", "protocol", "format", "ext", "cache_expires_at_ms")
+
+
+def _metadata_only(info: Dict[str, Any]) -> Dict[str, Any]:
+    return {key: value for key, value in info.items() if key not in _STREAM_ONLY_KEYS}
 
 
 def is_channel_live_url(url: str) -> bool:
@@ -44,9 +54,8 @@ class YtService(_Service):
         self.help = ""
         self.hidden = False
         self._cookie_lock = threading.Lock()
-        self._warm_lock = threading.Lock()
-        self._is_warmed = False
         self._max_retries = 2
+        self._client = None
 
     def initialize(self):
         # Validate cookie file at startup
@@ -64,39 +73,17 @@ class YtService(_Service):
                 "YouTube may block requests requiring authentication."
             )
 
-        self._bridge = YouTubeBridge(self.config.cookiefile_path, client="YTMUSIC")
-
-        # Run pre-warming in a background thread so the bot connects to TeamTalk immediately
-        threading.Thread(target=self._pre_warm, daemon=True, name="YT_PreWarm").start()
-
-    def _pre_warm(self):
-        if self._is_warmed:
-            return
-        with self._warm_lock:
-            if self._is_warmed:
-                return
-            self._bridge.wait_ready(timeout=30.0)
-            for attempt in range(1, 4):
-                try:
-                    logging.info(f"YT Service pre-warming (attempt {attempt}/3)...")
-                    self.search("test", limit=1)
-                    self._bridge.resolve(video_id="48Lrud3Bxpc")
-                    self._is_warmed = True
-                    logging.info("YT Service pre-warming finished successfully.")
-                    return
-                except Exception as e:
-                    if attempt < 3:
-                        logging.warning(f"YT Pre-warming attempt {attempt} failed: {e}. Retrying in 0.5 seconds...")
-                        time.sleep(0.5)
-                    else:
-                        logging.error(f"YT Pre-warming failed after 3 attempts: {e}")
+        self._client = YtDlpClient(
+            self.config.cookiefile_path,
+            ffmpeg_path=getattr(getattr(self.bot.config, "player", None), "ffmpeg_path", "") or "",
+        )
 
     def download(self, track: Track, file_path: str, video: bool = False) -> None:
         start_time = time.perf_counter()
         info = track.extra_info or {}
         video_id = info.get("videoId") or info.get("id") or info.get("contentId")
         source_url = f"https://www.youtube.com/watch?v={video_id}" if video_id else track.url
-        self._bridge.download(source_url, file_path, video=video)
+        self._client.download(source_url, file_path, video=video)
         duration = (time.perf_counter() - start_time) * 1000
         logging.info(f"YT Download finished in {duration:.2f}ms for {track.name}")
 
@@ -122,8 +109,7 @@ class YtService(_Service):
             except errors.ServiceError as e:
                 last_error = e
                 error_msg = str(e)
-                is_auth_error = "Sign in to confirm" in error_msg or "cookies" in error_msg.lower()
-                if not is_auth_error or attempt >= self._max_retries:
+                if not is_auth_error(error_msg) or attempt >= self._max_retries:
                     raise
                 logging.warning(f"YT Get: Auth-related error, will retry: {error_msg[:100]}")
         
@@ -155,7 +141,7 @@ class YtService(_Service):
                 or "/playlist" in lower_url
                 or (url and url.startswith("UC"))
             ):
-                playlist = self._bridge.playlist(url)
+                playlist = self._client.playlist(url)
                 tracks: List[Track] = []
                 for entry in playlist.get("entries", []):
                     entry["playlist_title"] = playlist.get("title")
@@ -173,9 +159,9 @@ class YtService(_Service):
                 logging.info(f"YT Get (Playlist/Channel) finished in {duration:.2f}ms for {url}")
                 return tracks
 
-            info = self._bridge.info(url=url)
+            info = self._client.resolve(url=url)
             video_id = info.get("id") or info.get("videoId")
-            title = info.get("title", self.bot.translator.translate("Unknown Title"))
+            title = info.get("title") or self.bot.translator.translate("Unknown Title")
             if info.get("uploader"):
                 title += f" - {info['uploader']}"
             original_track = Track(
@@ -183,25 +169,23 @@ class YtService(_Service):
                 url=info.get("webpage_url", url),
                 name=title,
                 type=TrackType.Dynamic,
-                extra_info=info,
+                extra_info=_metadata_only(info),
             )
-            if video_id and not getattr(self.bot.player, "is_playlist", False):
-                self._fetch_autoplay_async(video_id)
             duration = (time.perf_counter() - start_time) * 1000
-            logging.info(f"YT Get (Fast Dynamic) finished in {duration:.2f}ms for {title}")
+            logging.info(f"YT Get (Dynamic) finished in {duration:.2f}ms for {title}")
             return [original_track]
 
         if not video_id:
             if not url:
                 raise errors.ServiceError("No YouTube video ID available for stream resolution")
-            resolved = self._bridge.resolve(url=url)
+            resolved = self._client.resolve(url=url)
         else:
-            resolved = self._bridge.resolve(video_id=video_id)
+            resolved = self._client.resolve(video_id=video_id)
 
         stream = {**info, **resolved}
         stream_url = resolved.get("url")
         if not stream_url:
-            raise errors.ServiceError("YouTube.js returned no stream URL")
+            raise errors.ServiceError("yt-dlp returned no stream URL")
         title = resolved.get("title") or info.get("title") or self.bot.translator.translate("Unknown")
         uploader = resolved.get("uploader") or info.get("uploader")
         if uploader:
@@ -209,16 +193,10 @@ class YtService(_Service):
         track_type = TrackType.Live if resolved.get("is_live") else TrackType.Default
         current_video_id = resolved.get("id") or video_id
 
-        if current_video_id and not getattr(self.bot.player, "is_playlist", False):
-            try:
-                remaining = len(self.bot.player.track_list) - 1 - self.bot.player.track_index
-                if remaining <= 4:
-                    self._fetch_autoplay_async(current_video_id)
-            except Exception as e:
-                logging.debug(f"[YT] Trace bot player state error: {e}")
-
+        # No autoplay trigger here: a recommendation fetch starts from the player, after the track
+        # really produces audio, and never for a live broadcast (Player.autoplay_needed).
         duration = (time.perf_counter() - start_time) * 1000
-        logging.info(f"YT Get (Process/YouTube.js) finished in {duration:.2f}ms for {title}")
+        logging.info(f"YT Get (Process/yt-dlp) finished in {duration:.2f}ms for {title}")
         return [
             Track(
                 service=self.name,
@@ -360,45 +338,38 @@ class YtService(_Service):
              logging.error(f"[YT] Recommendations fetch error: {e}")
              return []
 
-    def _fetch_autoplay_async(self, video_id: str) -> None:
-         # Every trigger (search, get, the player's "few tracks left" check) shares the player's
-         # gate: a burst of requests becomes one fetch, off the caller's thread, and only when the
-         # list still needs songs. Without a gate (tests, a player not yet created) fetch directly.
-         gate = getattr(getattr(self.bot, "player", None), "autoplay_gate", None)
-         if gate is not None:
-             gate.request(self._fetch_autoplay_sync, video_id)
-             return
-         threading.Thread(target=self._fetch_autoplay_sync, args=(video_id,), daemon=True, name=f"Autoplay_{video_id}").start()
-
-    # Autoplay is fetched from several places at once (search and the "few tracks
-    # left" check in get). Without this, each fetch merged the same recommendations
-    # into the queue, which then held every song two or three times.
+    # The player asks for a fetch (through its autoplay gate), a fetch for the same video does not
+    # run twice at once, and the result is handed to Player.add_autoplay_tracks, which does the
+    # duplicate check and the merge atomically. This service never touches the track list.
     _autoplay_lock = threading.Lock()
     _autoplay_inflight: set = set()
 
-    def _fetch_autoplay_sync(self, video_id: str) -> bool:
+    def _fetch_autoplay_sync(self, video_id: str, generation: Optional[int] = None) -> bool:
+        """Fetch recommendations for ``video_id`` and hand them to the player.
+
+        ``generation`` is the playback session the request was made for (the player passes it);
+        without one, the session that is current when the fetch starts is used.
+        """
         with self._autoplay_lock:
             if video_id in self._autoplay_inflight:
                 logging.debug(f"[YT] Autoplay fetch for {video_id} is already running")
                 return False
             self._autoplay_inflight.add(video_id)
         try:
-            # One merge at a time: the duplicate check reads the list that the
-            # previous fetch has just extended.
-            with self._autoplay_merge_lock:
-                return self._fetch_autoplay_unlocked(video_id)
+            return self._fetch_autoplay_unlocked(video_id, generation)
         finally:
             with self._autoplay_lock:
                 self._autoplay_inflight.discard(video_id)
 
-    _autoplay_merge_lock = threading.Lock()
-
-    def _fetch_autoplay_unlocked(self, video_id: str) -> bool:
+    def _fetch_autoplay_unlocked(self, video_id: str, generation: Optional[int] = None) -> bool:
          try:
+              player = self.bot.player
+              if generation is None:
+                  generation = player.autoplay_generation()
               logging.info(f"[YT] Fetching continuous recommendations for {video_id}")
               recs: List[Track] = []
               try:
-                  entries = self._bridge.recommendations(video_id, 50).get("entries", [])
+                  entries = youtube_search.music_recommendations(video_id, 50)
                   for item in entries:
                       t_vid = item.get("videoId")
                       if not t_vid:
@@ -416,7 +387,7 @@ class YtService(_Service):
                           )
                       )
               except Exception as ex:
-                  logging.debug(f"[YT] Bridge recommendations query failed: {ex}")
+                  logging.debug(f"[YT] Recommendations query failed: {ex}")
 
               if len(recs) < 5:
                   try:
@@ -427,38 +398,9 @@ class YtService(_Service):
                       logging.debug(f"[YT] Web scraping fallback error: {ex}")
 
               if recs:
-                   # Deduplica apenas contra as faixas à frente no buffer e as últimas 15 tocadas
-                   current_idx = self.bot.player.track_index
-                   recent_tracks = self.bot.player.track_list[max(0, current_idx - 15):]
-                   existing_ids = set()
-                   for t in recent_tracks:
-                        t_info = getattr(t, "extra_info", None) or {}
-                        vid = t_info.get("id") or t_info.get("videoId") or t_info.get("contentId")
-                        if vid:
-                             existing_ids.add(vid)
-                   existing_ids.add(video_id)
-
-                   new_tracks = []
-                   for t in recs:
-                        t_info = getattr(t, "extra_info", None) or {}
-                        t_vid = t_info.get("id") or t_info.get("videoId") or t_info.get("contentId")
-                        if not t_vid and hasattr(t, "_url") and t._url and "v=" in t._url:
-                             t_vid = t._url.split("v=")[1].split("&")[0].split("?")[0]
-                        if not t_vid or t_vid in existing_ids:
-                             continue
-                        existing_ids.add(t_vid)
-                        new_tracks.append(t)
-                        if len(new_tracks) >= 15:
-                             break
-
-                   if new_tracks:
-                        logging.info(f"[YT] Adding {len(new_tracks)} continuous recommendations to track list (total: {len(self.bot.player.track_list) + len(new_tracks)})")
-                        self.bot.player.track_list.extend(new_tracks)
-                        if hasattr(self.bot.player, "_schedule_prefetch"):
-                             self.bot.player._schedule_prefetch()
-                        return True
-                   else:
-                        logging.info(f"[YT] No new unique recommendations found for video_id {video_id}")
+                   # The player drops duplicates and the whole result if its session has moved on.
+                   return player.add_autoplay_tracks(recs, video_id, generation) > 0
+              logging.info(f"[YT] No recommendations found for video_id {video_id}")
          except Exception as e:
               logging.error(f"[YT] Autoplay fetch failed: {e}")
          return False
@@ -469,51 +411,34 @@ class YtService(_Service):
             limit = self.config.search_results
         start_time = time.perf_counter()
         try:
-            entries = self._bridge.search(query, limit).get("entries", [])
+            entries = youtube_search.search_videos(query, limit)
             entries = self._prefer_single_track(query, limit, entries)
             tracks = []
             for video in entries:
-                if not video.get("webpage_url") and not video.get("stream_url"):
+                if not video.get("webpage_url"):
                     continue
                 title = video.get("title") or self.bot.translator.translate("Unknown Title")
                 uploader = video.get("uploader")
                 if uploader and uploader not in title:
                     title += f" - {uploader}"
-                stream_url = video.get("stream_url")
-                if stream_url:
-                    track = Track(
-                        service=self.name,
-                        url=stream_url,
-                        name=title,
-                        format="mp3",
-                        type=TrackType.Live if video.get("is_live") else TrackType.Default,
-                        extra_info=video,
-                        extracted_at=time.perf_counter(),
-                    )
-                    track._is_fetched = True
-                else:
-                    track = Track(
+                tracks.append(
+                    Track(
                         service=self.name,
                         url=video.get("webpage_url", ""),
                         name=title,
                         type=TrackType.Dynamic,
                         extra_info=video,
                     )
-                tracks.append(track)
+                )
             if not tracks:
                 raise errors.NothingFoundError("")
-            player = getattr(self.bot, "player", None)
-            if len(tracks) == 1 and not getattr(player, "is_playlist", False):
-                vid = entries[0].get("id") or entries[0].get("videoId")
-                if vid:
-                    self._fetch_autoplay_async(vid)
             duration = (time.perf_counter() - start_time) * 1000
-            logging.info(f"YT Search (YouTube.js) finished in {duration:.2f}ms for query: {query}")
+            logging.info(f"YT Search (py-yt-search) finished in {duration:.2f}ms for query: {query}")
             return tracks
         except errors.NothingFoundError:
             raise
         except Exception as e:
-            # A bridge or network failure is not "nothing found"; say what failed.
+            # A network or parser failure is not "nothing found"; say what failed.
             logging.error(f"YT Search failed: {e}")
             raise errors.ServiceError(f"YouTube search failed: {e}") from e
 
@@ -526,7 +451,7 @@ class YtService(_Service):
         if not looks_like_collection(entries[0].get("title") or "") or looks_like_collection(query):
             return entries
         try:
-            more = self._bridge.search(query, 8).get("entries", [])
+            more = youtube_search.search_videos(query, 8)
         except Exception as e:
             logging.debug(f"[YT] Second search for a single track failed: {e}")
             return entries

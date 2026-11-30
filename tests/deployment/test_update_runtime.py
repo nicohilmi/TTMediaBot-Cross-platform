@@ -13,7 +13,7 @@ class UpdateRuntimeTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.sandbox.close()
 
-    def _main_harness(self, reconcile_status: int) -> str:
+    def _main_harness(self) -> str:
         source = (ROOT / "update.sh").read_text(encoding="utf-8")
         functions = source[source.index("# Function: Display Header") :]
         functions = functions[: functions.index("# Execute main in memory")]
@@ -29,7 +29,7 @@ class UpdateRuntimeTests(unittest.TestCase):
             + "\nacquire_update_lock() { :; }\n"
             + "\ninstall_deps_light() { :; }\n"
             + "update_and_fix_permissions() { echo update >> \"$TEST_TRACE\"; }\n"
-            + f"reconcile_shared_youtube_service() {{ echo reconcile >> \"$TEST_TRACE\"; return {reconcile_status}; }}\n"
+            + "remove_legacy_youtube_service() { echo legacy >> \"$TEST_TRACE\"; }\n"
             + "configure_auto_updater() { echo configure >> \"$TEST_TRACE\"; }\n"
             + "main\n",
             encoding="utf-8",
@@ -56,18 +56,12 @@ class UpdateRuntimeTests(unittest.TestCase):
         harness.chmod(0o755)
         return harness.name
 
-    def test_reconcile_failure_is_the_process_status(self) -> None:
-        result = self.sandbox.run([self._main_harness(reconcile_status=23)])
-
-        self.assertEqual(23, result.returncode, result.stdout + result.stderr)
-        self.assertEqual("update\nreconcile\n", self.sandbox.trace.read_text())
-
-    def test_successful_reconcile_continues_to_service_configuration(self) -> None:
-        result = self.sandbox.run([self._main_harness(reconcile_status=0)])
+    def test_main_updates_removes_the_old_service_and_configures_the_updater_in_order(self) -> None:
+        result = self.sandbox.run([self._main_harness()])
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual(
-            "update\nreconcile\nconfigure\n", self.sandbox.trace.read_text()
+            "update\nlegacy\nconfigure\n", self.sandbox.trace.read_text()
         )
 
     def test_automatic_update_returns_temporary_failure_when_lock_is_busy(self) -> None:
