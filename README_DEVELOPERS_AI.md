@@ -35,8 +35,8 @@ says. A small, specific question gets a small, checkable answer.
    little before the problem to a little after. Ten to fifty lines are usually enough.
    Do not paste the whole file.
 3. **Note the version**: `app_version` in `bot/app_vars.py`, your OS, your Python version.
-4. **Remove secrets** from anything you paste: `config.json` passwords, the Gemini API
-   key, YouTube cookie files, server addresses you do not want public. Never paste
+4. **Remove secrets** from anything you paste: `config.json` passwords, any API
+   keys, YouTube cookie files, server addresses you do not want public. Never paste
    `cookies.txt`.
 
 ## 3. The prompt template
@@ -48,7 +48,7 @@ I maintain TTMediaBot (a TeamTalk music bot, Python, version <x.y.z>). I need he
 
 ENVIRONMENT
 - OS / Python: <Windows 11, Python 3.15 ...>
-- Service involved: <yt / ytm / direct URL / AI ...>
+- Service involved: <yt / ytm / direct URL ...>
 
 WHAT I DID (in order)
 1. <typed "p senja gurau" in the channel>
@@ -126,7 +126,6 @@ Point it at the smallest area that matches the symptom.
 | Autoplay / recommendations | `_fetch_autoplay_sync` in `yt.py` and `ytm.py` |
 | A chat command misbehaves | `bot/commands/` (`user_commands.py`, `admin_commands.py`, `__init__.py`) |
 | TeamTalk connection, messages | `bot/TeamTalk/`, `TeamTalkPy/TeamTalk5.py` |
-| Gemini AI commands | `bot/ai/` |
 | Config and updates | `bot/config/`, `bot/migrators/`, `bot/updater.py` |
 | Installing FFmpeg / the TeamTalk SDK | `tools/setup_deps.py`, `install_windows.bat`, `install.sh` |
 | Translations | `locale/`, `tools/compile_locales.py` |
@@ -141,8 +140,7 @@ Point it at the smallest area that matches the symptom.
   model names and URLs come from official pages, not from the AI's memory. Examples
   that were checked while writing this project: the TeamTalk SDK download page
   (<https://bearware.dk/?page_id=419>) and API documentation
-  (<https://bearware.dk/teamtalksdk/>), the Gemini model list
-  (<https://ai.google.dev/gemini-api/docs/models>), and the Python release notes
+  (<https://bearware.dk/teamtalksdk/>), and the Python release notes
   (<https://docs.python.org/3/whatsnew/>).
 - **A test first.** If the AI cannot write a test that fails before the fix and passes
   after it, treat the fix as a guess.

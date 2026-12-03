@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  TTMediaBot\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-10-12 08:13+0000\n"
+"POT-Creation-Date: 2026-12-01 03:55+0000\n"
 "PO-Revision-Date: 2023-05-01 20:58+0500\n"
 "Last-Translator: Гумеров Амир Эдуардович <gumerov.amir.e@gmail.com>\n"
 "Language: ru\n"
@@ -19,7 +19,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/__init__.py:186
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/__init__.py:174
 msgid ""
 "The bot is starting an update process and will restart shortly. It may go"
 " offline at any moment."
@@ -27,7 +27,7 @@ msgstr ""
 "Бот запускает процесс обновления и скоро перезагрузится. Он может "
 "отключиться в любой момент."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/__init__.py:216
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/__init__.py:204
 #, python-brace-format
 msgid ""
 "The Python packages of the update could not be installed: {error}. Run "
@@ -35,17 +35,18 @@ msgid ""
 "restart the bot."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/__init__.py:249
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/__init__.py:220
 msgid "The bot is restarting now to apply the update. See you in a moment!"
 msgstr "Бот сейчас перезагружается для установки обновления. До скорой встречи!"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/app_vars.py:12
+# | msgid "" "Hello! I am João Almeida. This is my fork of TTMediaBot for
+# | TeamTalk 5.\n" "This repository focuses on stability and support for
+# YouTube
+# | Music.\n" "Repository: https://github.com/JoaoDEVWHADS/TTMediaBot\n"
+# | "Original Authors: Amir Gumerov, Vladislav Kopylov, Beqa Gozalishvili, "
+# | "Kirill Belousov.\n"
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/app_vars.py:12
 #, fuzzy
-#| msgid "" "Hello! I am João Almeida. This is my fork of TTMediaBot for
-#| TeamTalk 5.\n" "This repository focuses on stability and support for YouTube
-#| Music.\n" "Repository: https://github.com/JoaoDEVWHADS/TTMediaBot\n"
-#| "Original Authors: Amir Gumerov, Vladislav Kopylov, Beqa Gozalishvili, "
-#| "Kirill Belousov.\n"
 msgid ""
 "Hello! I am João Almeida. This is my fork of TTMediaBot for TeamTalk 5.\n"
 "This repository focuses on stability and support for YouTube Music.\n"
@@ -61,125 +62,132 @@ msgstr ""
 "Оригинальные авторы: Amir Gumerov, Vladislav Kopylov, Beqa Gozalishvili, "
 "Kirill Belousov.\n"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/update_state.py:65
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/update_state.py:65
 msgid "Update completed successfully! I am back online."
 msgstr "Обновление успешно завершено! Я снова в сети."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/update_state.py:69
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/update_state.py:69
 #, python-brace-format
 msgid "TTMediaBot was updated from version {old} to version {new}."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/update_state.py:75
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/update_state.py:75
 #, python-brace-format
 msgid "TTMediaBot is now version {version}."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/update_state.py:83
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/update_state.py:83
 #, python-brace-format
 msgid ""
 "{count} new setting(s) were added to config.json. Your own settings were "
 "kept."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:343
+# | msgid "URL is not available"
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:343
 #, fuzzy
-#| msgid "URL is not available"
 msgid "Update available"
 msgstr "Поток не доступен"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:344
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:344
 msgid "A new version of TTMediaBot is ready to install."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:345
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:345
 #, python-brace-format
 msgid "Installed version: {version} ({commit})"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:351
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:351
 #, python-brace-format
 msgid "Available version: {version} ({commit})"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:357
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:357
 #, python-brace-format
 msgid "Latest commit: {commit}"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:368
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:368
 #, python-brace-format
 msgid "Latest change: {subject} ({author}, {date})"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:379
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:379
 #, python-brace-format
 msgid "This update contains {count} changes."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:384
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:384
 msgid ""
 "It also changes the required Python packages. They are installed while "
 "the bot restarts."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:389
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:389
 msgid "To install it, an administrator can send: install"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:392
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:392
 msgid "The bot will restart automatically to finish the update."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/updater.py:397
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/updater.py:397
 msgid ""
 "This copy has changes that are not on GitHub, so it must be updated "
 "manually."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/TeamTalk/__init__.py:206
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/TeamTalk/__init__.py:206
 msgid "Send \"h\" for help"
 msgstr "Отправьте \"h\" для справки"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/__init__.py:179
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/__init__.py:175
+msgid "Cancelled."
+msgstr ""
+
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/__init__.py:222
 msgid "Unknown command. Send \"h\" for help."
 msgstr "Неизвестная команда. Отправьте \"h\" для справки."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/__init__.py:185
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:800
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:806
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1213
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1295
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1367
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1441
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:130
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:144
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/uploader.py:85
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/__init__.py:228
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:79
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:115
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:825
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:831
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1238
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1320
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1392
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1466
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:130
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:144
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/uploader.py:88
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/uploader.py:102
 #, python-brace-format
 msgid "Error: {}"
 msgstr "Ошибка: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/__init__.py:207
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/__init__.py:240
 msgid "You are banned"
 msgstr "Вы заблокированы"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/__init__.py:211
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/__init__.py:244
 msgid "You are not in bot's channel"
 msgstr "Вы не в канале бота"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/__init__.py:215
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/__init__.py:248
 msgid "Bot is locked"
 msgstr "Бот заблокирован"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/__init__.py:219
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/__init__.py:252
 msgid "This command is blocked"
 msgstr "Эта команда заблокирована"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/__init__.py:243
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/__init__.py:276
 msgid "Unknown command"
 msgstr "Неизвестная команда"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:23
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:23
 msgid ""
 "+/-COMMAND Blocks or unblocks commands. +COMMAND adds command to the "
 "blocklist. -COMMAND removes from it. Without a command shows the "
@@ -189,68 +197,68 @@ msgstr ""
 " в список заблокированных команд. -КОМАНДА удаляет из него. Без команды "
 "показывает список заблокированных команд"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:34
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:336
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:366
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:547
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:559
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:615
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1143
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1165
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1228
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:34
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:336
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:366
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:572
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:584
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:640
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1168
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1190
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1253
 msgid "The list is empty"
 msgstr "Список пуст"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:39
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:318
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:350
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:510
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:39
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:318
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:350
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:535
 msgid "Added"
 msgstr "Добавлен"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:41
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:41
 msgid "This command is already added"
 msgstr "Эта команда уже добавлена"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:47
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:324
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:356
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:522
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:47
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:324
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:356
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:547
 msgid "Deleted"
 msgstr "Удалено"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:49
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:49
 msgid "This command is not blocked"
 msgstr "Эта команда не заблокирована"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:58
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:58
 msgid "GENDER Changes bot's gender. n neutral, m male, f female"
 msgstr "ПОЛ Меняет пол бота. n нейтральный, m мужской, f женский"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:72
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:72
 msgid "LANGUAGE Changes bot's language"
 msgstr "ЯЗЫК Меняет язык бота"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:80
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:80
 msgid "The language has been changed"
 msgstr "Язык изменен"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:82
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:82
 msgid "Incorrect language"
 msgstr "Неправильный язык"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:85
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:85
 #, python-brace-format
 msgid ""
 "Current language: {current_language}. Available languages: "
 "{available_languages}"
 msgstr "Текущий язык: {current_language}. Доступные языки: {available_languages}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:95
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:95
 msgid "NICKNAME Changes bot's nickname"
 msgstr "НИК Меняет ник бота"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:106
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:106
 msgid ""
 "r/f Clears bot's cache. r clears recents, f clears favorites, without an "
 "option clears the entire cache"
@@ -258,19 +266,19 @@ msgstr ""
 "r/f Очищает кеш бота. r очищает кеш недавно воспроизведенных треков, f "
 "очищает избранное, без опции очищает весь кеш"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:114
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:114
 msgid "Cache cleared"
 msgstr "Кеш очищен"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:118
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:118
 msgid "Recents cleared"
 msgstr "Недавние очищены"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:122
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:122
 msgid "Favorites cleared"
 msgstr "Избранное очищено"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:132
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:132
 msgid ""
 "Join channel. first argument is channel name or id, second argument is "
 "password, split argument \" | \", if password is undefined, don't type "
@@ -281,87 +289,87 @@ msgstr ""
 "канала, соединитель между аргументами \" | \".\n"
 "Если пароля в канале нет, не пишите второй аргумент"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:151
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:151
 msgid "This channel does not exist"
 msgstr "Нет такого канала"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:160
-#, fuzzy, python-brace-format
-#| msgid "Joining channel: {}"
+# | msgid "Joining channel: {}"
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:160
+#, fuzzy
 msgid "Joined the channel"
 msgstr "Вход в канал: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:168
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:168
 #, python-brace-format
 msgid "Error joining channel: {error}"
 msgstr "Ошибка при присоединении к каналу: {error}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:179
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:179
 msgid "No confirmation from the server, the bot may not have joined the channel"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:222
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:222
 msgid "Enables or disables voice transmission"
 msgstr "Включает или отключает передачу речи"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:229
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:231
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:229
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:231
 msgid "Voice transmission enabled"
 msgstr "Передача речи включена"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:236
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:236
 msgid "Voice transmission disabled"
 msgstr "Передача речи отключена"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:242
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:242
 msgid "Locks or unlocks the bot"
 msgstr "Блокирует или разблокирует бота"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:247
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:247
 msgid "Locked"
 msgstr "Заблокирован"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:249
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:249
 msgid "Unlocked"
 msgstr "Разблокирован"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:256
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:256
 msgid "STATUS Changes bot's status"
 msgstr "СТАТУС Меняет статус бота"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:266
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:266
 msgid "Enables or disables event handling"
 msgstr "Включает или отключает обработку событий"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:273
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:273
 msgid "Event handling is enabled"
 msgstr "Обработка событий включена"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:275
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:275
 msgid "Event handling is disabled"
 msgstr "Обработка событий отключена"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:283
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:283
 msgid "Enables or disables sending of channel messages"
 msgstr "Включает или отключает отправку сообщений канала"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:291
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:291
 msgid "Channel messages enabled"
 msgstr "Сообщения канала включены"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:293
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:293
 msgid "Channel messages disabled"
 msgstr "Сообщения канала отключены"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:300
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:300
 msgid "Saves bot's configuration"
 msgstr "Сохраняет конфигурацию бота"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:304
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:304
 msgid "Configuration saved"
 msgstr "Конфигурация сохранена"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:311
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:311
 msgid ""
 "+/-USERNAME Manages a list of administrators. +USERNAME adds a user. "
 "-USERNAME removes it. Without an option shows the list"
@@ -370,16 +378,16 @@ msgstr ""
 "добавляет пользователя. -ИМЯ ПОЛЬЗОВАТЕЛЯ удаляет пользователя. Без опции"
 " показывает список"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:327
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:327
 msgid "This user is not in the admin list"
 msgstr "Этого пользователя нет в списке администраторов"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:333
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:363
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:333
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:363
 msgid "<Anonymous>"
 msgstr "<Аноним>"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:343
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:343
 msgid ""
 "+/-USERNAME Manages a list of banned users. +USERNAME adds a user. "
 "-USERNAME removes it. Without an option shows the list"
@@ -388,96 +396,96 @@ msgstr ""
 " ПОЛЬЗОВАТЕЛЯ добавляет пользователя. -ИМЯ ПОЛЬЗОВАТЕЛЯ удаляет "
 "пользователя. Без опции показывает список"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:358
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:358
 msgid "This user is not banned"
 msgstr "Этот пользователь не забанен"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:372
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:372
 msgid "Quits the bot"
 msgstr "Закрывает бота"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:381
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:381
 msgid "Restarts the bot"
 msgstr "Перезапускает бота"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:403
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:403
 msgid ""
 "[on/off/SECONDS] Turns the fade-out when stopping playback on or off. A "
 "number of seconds sets its length and turns it on. Without an option it "
 "switches between on and off"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:425
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:425
 msgid "Fade-out on stop is disabled"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:427
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:427
 #, python-brace-format
 msgid "Fade-out on stop is enabled ({seconds} seconds)"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:435
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:435
 msgid "Installs the latest update from GitHub, then restarts the bot"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:441
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:441
 msgid "An update is already being installed"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:467
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:467
 #, python-brace-format
 msgid "Unable to check for updates: {error}"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:469
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:469
 #, python-brace-format
 msgid "TTMediaBot is up to date (version {version})."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:473
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:473
 msgid "Installing the update. This takes a moment."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:478
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:478
 #, python-brace-format
 msgid "The update could not be installed: {error}"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:491
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:491
 msgid ""
 "The update was installed, but it changes the required Python packages. "
 "Run pip install -r requirements.txt on the bot's computer, then send rs "
 "to restart the bot."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:495
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:495
 msgid ""
 "Update installed. The bot restarts now and installs the required Python "
 "packages while it starts."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:502
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:502
 msgid "Update installed. Restarting now to apply it."
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:511
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/admin_commands.py:511
 msgid "Returns current channel's ID"
 msgstr "Выводит id текущего канала"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/command.py:30
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/command.py:40
 msgid "help text not found"
 msgstr "текст справки не найден"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:21
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:20
 msgid "Shows command help"
 msgstr "Показывает справку по командам"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:30
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:29
 msgid "Shows information about the bot"
 msgstr "Показывает информацию о боте"
 
 # --- Search Results Mode (sr/sl/slc) ---
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:40
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:39
 msgid ""
 "QUERY Plays tracks found for the query. If no query is given, plays or "
 "pauses current track. When search results mode (sr) is active, shows a "
@@ -486,111 +494,122 @@ msgstr ""
 "ЗАПРОС Воспроизводит треки по запросу. Без запроса — воспроизводит или "
 "ставит на паузу. В режиме результатов (sr) показывает нумерованный список"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:46
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:727
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:827
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:45
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:752
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:852
 msgid "Searching..."
 msgstr "Поиск..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:55
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:54
 msgid "Search results:"
 msgstr "Результаты поиска:"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:58
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:57
 msgid "Use 'sl NUMBER' to select a track"
 msgstr "Используйте 'sl НОМЕР' для выбора трека"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:74
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:65
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:84
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:111
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:133
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:760
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:859
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1230
+msgid "Nothing is found for your query"
+msgstr "По вашему запросу ничего не найдено"
+
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:80
+msgid "The bot is shutting down"
+msgstr ""
+
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:82
+msgid "Preparing playback..."
+msgstr ""
+
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:87
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:113
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:862
+msgid "The selected service is currently unavailable"
+msgstr "В данный момент выбранный сервис недоступен"
+
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:99
 #, python-brace-format
 msgid "{nickname} requested {request}"
 msgstr "{nickname} запросил {request}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:78
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:239
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:265
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:282
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:428
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:853
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:963
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1051
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:105
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:264
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:290
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:307
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:453
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:878
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:988
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1076
 #, python-brace-format
 msgid "Playing {}"
 msgstr "Воспроизводится {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:82
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:108
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:735
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:834
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1205
-msgid "Nothing is found for your query"
-msgstr "По вашему запросу ничего не найдено"
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:85
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:837
-msgid "The selected service is currently unavailable"
-msgstr "В данный момент выбранный сервис недоступен"
-
 # | msgid "URL Plays a stream from bot given URL"
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:97
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:122
 msgid "URL Plays a stream from a given URL"
 msgstr "URL Воспроизводит поток по заданному URL"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:102
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:127
 msgid "Loading URL / playlist..."
 msgstr "Загрузка URL / плейлиста..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:113
+# | msgid "{nickname} requested playing from a URL"
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:138
 #, fuzzy, python-brace-format
-#| msgid "{nickname} requested playing from a URL"
 msgid "{nickname} requested playing from a URL ({count} tracks)"
 msgstr "{nickname} запросил воспроизведение по URL"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:120
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:145
 #, python-brace-format
 msgid "Loaded {count} tracks"
 msgstr "Загружено треков: {count}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:125
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:150
 msgid "Incorrect protocol"
 msgstr "Неверный протокол"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:127
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:152
 msgid "Cannot process stream URL"
 msgstr "Не удалось обработать URL потока"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:129
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:154
 msgid "The path cannot be found"
 msgstr "Путь не найден"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:137
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:162
 msgid "Stops playback"
 msgstr "Останавливает воспроизведение"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:151
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:176
 #, python-brace-format
 msgid "{nickname} stopped playback"
 msgstr "{nickname} остановил воспроизведение"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:164
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:197
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:216
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:243
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:259
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:271
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:288
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:432
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:448
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:459
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:512
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:530
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:576
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:637
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:658
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:950
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:189
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:222
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:241
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:268
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:284
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:296
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:313
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:457
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:473
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:484
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:537
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:555
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:601
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:662
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:683
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:975
 msgid "Nothing is playing"
 msgstr "Ничего не воспроизводится"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:171
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:196
 #, python-brace-format
 msgid ""
 "VOLUME Sets the volume to a value between 0 and {max_volume}. If no "
@@ -599,59 +618,59 @@ msgstr ""
 "ГРОМКОСТЬ Устанавливает для громкости значение от 0 до {max_volume}. Если"
 " громкость не указана, отображается текущий уровень громкости"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:192
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:217
 #, python-brace-format
 msgid "STEP Seeks current track backward. the default step is {seek_step} seconds"
 msgstr "ШАГ Прокручивает текущий трек назад. шаг по умолчанию {seek_step} секунды"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:211
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:236
 #, python-brace-format
 msgid "STEP Seeks current track forward. the default step is {seek_step} seconds"
 msgstr "ШАГ Прокручивает текущий трек вперед. шаг по умолчанию {seek_step} секунды"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:229
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:254
 msgid ""
 "[NUMBER|?] Plays next track, jumps to track number, or shows current "
 "position with ?"
 msgstr ""
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:251
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:440
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:276
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:465
 msgid "Incorrect number"
 msgstr "Неверный номер"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:253
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:442
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:455
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:278
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:467
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:480
 #, python-brace-format
 msgid "Playing {} {}"
 msgstr "Воспроизводится {} {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:257
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:446
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:524
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:557
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:596
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:918
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1035
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1172
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:282
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:471
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:549
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:582
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:621
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:943
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1060
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1197
 msgid "Out of list"
 msgstr "Вне списка"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:269
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:967
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:294
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:992
 msgid "No next track"
 msgstr "Нет следующего трека"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:277
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:302
 msgid "Plays previous track"
 msgstr "Воспроизводит предыдущий трек"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:286
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:311
 msgid "No previous track"
 msgstr "Нет предыдущего трека"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:295
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:320
 msgid ""
 "MODE Sets the playback mode. If no mode is specified, the current mode "
 "and a list of modes are displayed"
@@ -659,27 +678,27 @@ msgstr ""
 "РЕЖИМ Устанавливает режим воспроизведения. Если режим не указан, "
 "отображается текущий режим и список режимов"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:300
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:325
 msgid "Single Track"
 msgstr "Один трек"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:301
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:326
 msgid "Repeat Track"
 msgstr "Повтор трека"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:302
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:327
 msgid "Track list"
 msgstr "Список треков"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:303
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:328
 msgid "Repeat track list"
 msgstr "Повтор списка треков"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:304
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:329
 msgid "Random"
 msgstr "Случайный трек"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:307
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:332
 #, python-brace-format
 msgid ""
 "Current mode: {current_mode}\n"
@@ -688,16 +707,16 @@ msgstr ""
 "Текущий_ режим: {current_mode}\n"
 "{modes}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:325
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:350
 #, python-brace-format
 msgid "Current mode: {mode}"
 msgstr "Текущий режим: {mode}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:329
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:354
 msgid "Incorrect mode"
 msgstr "Неверный режим"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:338
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:363
 msgid ""
 "SERVICE Selects the service to play from, sv SERVICE h returns additional"
 " help. If no service is specified, the current service and a list of "
@@ -707,7 +726,7 @@ msgstr ""
 "показывает текущий сервис и список доступных\n"
 "Если набрать \"sv имя сервиса h\", покажет справку"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:346
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:371
 #, python-brace-format
 msgid ""
 "Unknown service.\n"
@@ -716,7 +735,7 @@ msgstr ""
 "Неизвестный сервис.\n"
 "{}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:355
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:380
 #, python-brace-format
 msgid ""
 "Current service: {}\n"
@@ -725,12 +744,12 @@ msgstr ""
 "Текущий сервис: {}\n"
 "Предупреждение: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:357
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:382
 #, python-brace-format
 msgid "Current service: {}"
 msgstr "Текущий сервис: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:363
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:388
 #, python-brace-format
 msgid ""
 "Error: {error}\n"
@@ -739,26 +758,26 @@ msgstr ""
 "Ошибка: {error}\n"
 "{service} отключён"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:370
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:395
 #, python-brace-format
 msgid "{service} is disabled"
 msgstr "{service} отключён"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:377
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:402
 msgid "This service has no additional help"
 msgstr "Этот сервис не содержит дополнительной справки"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:394
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:419
 #, python-brace-format
 msgid "{} (Error)"
 msgstr "{} (Ошибка)"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:398
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:423
 #, python-brace-format
 msgid "{} (Warning: {})"
 msgstr "{} (Предупреждение: {})"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:405
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:430
 #, python-brace-format
 msgid ""
 "Current service: {current_service}\n"
@@ -771,16 +790,16 @@ msgstr ""
 "Отправьте \"sv имя сервиса h\" для дополнительной справки по конкретному "
 "сервису"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:417
+# | msgid "NUMBER Selects track by number from the list of current results"
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:442
 #, fuzzy
-#| msgid "NUMBER Selects track by number from the list of current results"
 msgid "[NUMBER|?] Selects track by number, or shows current position with ?"
 msgstr "НОМЕР Выбирает трек по номеру из списка текущих результатов"
 
 # | msgid "" "SPEED Sets playback speed from bot.25 to 4. If no speed is
 # given,
 # | shows " "current speed"
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:466
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:491
 msgid ""
 "SPEED Sets playback speed from 0.25 to 4. If no speed is given, shows "
 "current speed"
@@ -788,12 +807,12 @@ msgstr ""
 "СКОРОСТЬ Устанавливает скорость воспроизведения от 0.25 до 4. Если "
 "скорость не указана, показывает текущую скорость"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:471
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:496
 #, python-brace-format
 msgid "Current rate: {}"
 msgstr "Текущая скорость: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:485
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:510
 msgid ""
 "+/-NUMBER Manages favorite tracks. + adds the current track to favorites."
 " - removes a track requested from favorites. If a number is specified "
@@ -803,31 +822,31 @@ msgstr ""
 "избранное. - удаляет запрошенный трек из избранного. Если номер указан "
 "после +/-, добавляет/удаляет трек с этим номером"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:491
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:516
 msgid "This command is not available for guest users"
 msgstr "Эта команда недоступна для анонимных пользователей"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:528
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:553
 msgid "This track is not in favorites"
 msgstr "Этого трека нет в избранном"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:537
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:602
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:562
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:627
 #, python-brace-format
 msgid "{number}: {track_name}"
 msgstr "{number}: {track_name}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:565
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:590
 msgid "Gets a direct link to the current track"
 msgstr "Получает прямую ссылку на текущий трек"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:574
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:599
 msgid "URL is not available"
 msgstr "Поток не доступен"
 
 # | msgid "" "NUMBER Plays a track with  the given number from bot list of
 # | recent " "tracks. Without a number shows recent tracks"
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:583
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:608
 msgid ""
 "NUMBER Plays a track with  the given number from a list of recent tracks."
 " Without a number shows recent tracks"
@@ -835,53 +854,53 @@ msgstr ""
 "НОМЕР Воспроизводит трек с заданным номером из списка последних треков. "
 "Без номера показывает последние треки"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:608
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:633
 #, python-brace-format
 msgid "{number}: {track_url}"
 msgstr "{number}: {track_url}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:623
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:648
 msgid "Downloads the current track and uploads it to the channel."
 msgstr "Скачивает проигрываемый трек и выгружает его в канал."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:633
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:658
 msgid "Downloading..."
 msgstr "Скачивание..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:635
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:656
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:660
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:681
 msgid "Live streams cannot be downloaded"
 msgstr "Прямые трансляции не могут быть загружены"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:644
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:669
 msgid "Downloads the current track as video and uploads it to the channel."
 msgstr "Скачивает текущий трек как видео и загружает его в канал."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:654
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:679
 msgid "Downloading video..."
 msgstr "Скачивание видео..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:664
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:689
 msgid "Makes the bot join your current channel"
 msgstr "Бот заходит в ваш текущий канал"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:685
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:702
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:710
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:727
 #, python-brace-format
 msgid "Joining channel: {}"
 msgstr "Вход в канал: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:694
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:719
 #, python-brace-format
 msgid "Failed to join channel. Error: {}"
 msgstr "Не удалось зайти в канал. Ошибка: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:705
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:730
 #, python-brace-format
 msgid "Failed to join channel: {}"
 msgstr "Не удалось зайти в канал: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:712
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:737
 msgid ""
 "Downloads all tracks from a playlist/album URL, zips them, and uploads to"
 " the channel."
@@ -889,25 +908,25 @@ msgstr ""
 "Скачивает все треки из URL плейлиста/альбома, архивирует в ZIP и "
 "загружает в канал."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:720
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:745
 #, python-brace-format
 msgid "Current progress: {}"
 msgstr "Текущий прогресс: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:724
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:749
 msgid "Please send the link to the playlist or album."
 msgstr "Пожалуйста, отправьте ссылку на плейлист или альбом."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:743
+# | msgid "This command is for playlists and albums. For single tracks, use
+# | 'dl'."
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:768
 #, fuzzy
-#| msgid "This command is for playlists and albums. For single tracks, use
-#| 'dl'."
 msgid ""
 "This command is for playlists, albums, and channels. For single tracks, "
 "use 'dl'."
 msgstr "Эта команда для плейлистов. Для одного трека используйте 'dl'."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:818
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:843
 msgid ""
 "QUERY Searches for a track and adds it to the queue. If nothing is "
 "playing, starts immediately"
@@ -915,51 +934,51 @@ msgstr ""
 "ЗАПРОС Ищет трек и добавляет его в очередь. Если ничего не "
 "воспроизводится, начинает немедленно"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:862
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:887
 #, python-brace-format
 msgid "{nickname} added to queue: {track}"
 msgstr "{nickname} добавил в очередь: {track}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:868
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:893
 #, python-brace-format
 msgid "Added to queue [{position}]: {track}"
 msgstr "Добавлено в очередь [{position}]: {track}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:875
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:900
 msgid "Lists all tracks in the queue"
 msgstr "Список всех треков в очереди"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:881
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:906
 msgid "The queue is empty"
 msgstr "Очередь пуста"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:889
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:914
 #, python-brace-format
 msgid "Queue ({count} track(s)):"
 msgstr "Очередь ({count} трек(ов)):"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:899
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:924
 msgid "NUMBER Removes track number NUMBER from the queue"
 msgstr "NUMBER Удаляет трек под номером NUMBER из очереди"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:924
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:949
 #, python-brace-format
 msgid "Removed from queue: {track}"
 msgstr "Удалено из очереди: {track}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:931
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:956
 msgid "Clears the entire queue"
 msgstr "Очистить всю очередь"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:935
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:960
 msgid "The queue is already empty"
 msgstr "Очередь уже пуста"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:938
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:963
 msgid "Queue cleared"
 msgstr "Очередь очищена"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:945
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:970
 msgid ""
 "Skips current track and plays the next one from the queue. Falls back to "
 "normal next if queue is empty"
@@ -967,12 +986,12 @@ msgstr ""
 "Пропускает текущий трек и воспроизводит следующий из очереди. Если "
 "очередь пуста, переходит к обычному следующему"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:956
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:981
 #, python-brace-format
 msgid "Playing next from queue: {}"
 msgstr "Следующий из очереди: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:980
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1005
 msgid ""
 "Toggles search results mode. When active, 'p QUERY' shows a numbered "
 "list. Use 'sr on' or 'sr off' to set explicitly. Save permanently with "
@@ -982,17 +1001,17 @@ msgstr ""
 " список. Используйте 'sr on' или 'sr off'. Сохраните постоянно с помощью "
 "'sc'"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:988
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:998
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1013
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1023
 msgid "Search results mode: ON"
 msgstr "Режим результатов поиска: ВКЛЮЧЁН"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:992
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1000
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1017
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1025
 msgid "Search results mode: OFF"
 msgstr "Режим результатов поиска: ВЫКЛЮЧЕН"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1012
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1037
 msgid ""
 "NUMBER Selects and plays result NUMBER from the last search list "
 "(requires search results mode to be active)"
@@ -1000,11 +1019,11 @@ msgstr ""
 "НОМЕР Выбирает и воспроизводит результат НОМЕР из последнего поиска "
 "(требует активного режима результатов)"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1031
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1056
 msgid "No search results available. Use 'p QUERY' to search first"
 msgstr "Нет доступных результатов. Сначала выполните 'p ЗАПРОС'"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1045
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1070
 #, python-brace-format
 msgid "{nickname} selected: {track}"
 msgstr "{nickname} выбрал: {track}"
@@ -1012,7 +1031,7 @@ msgstr "{nickname} выбрал: {track}"
 # | msgid "" "NUMBER Sets how many results are shown when search results mode
 # is
 # | " "active. Without a number shows current count. Resets to 5 on restart"
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1062
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1087
 #, fuzzy
 msgid ""
 "NUMBER Sets how many results are shown when search results mode is "
@@ -1021,68 +1040,68 @@ msgstr ""
 "НОМЕР Задаёт количество результатов в режиме поиска. Без числа показывает"
 " текущее значение. Сбрасывается до 5 при перезапуске"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1068
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1093
 #, python-brace-format
 msgid "Search results count: {count}"
 msgstr "Количество результатов: {count}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1078
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1103
 msgid "Invalid count. Please enter a number greater than 0"
 msgstr "Неверное значение. Введите число больше 0"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1083
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1108
 #, python-brace-format
 msgid "Search results count set to {count}"
 msgstr "Количество результатов установлено: {count}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1091
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1116
 msgid "LINK Adds a link to the download list."
 msgstr "LINK Добавляет ссылку в список загрузки."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1103
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1128
 #, python-brace-format
 msgid "Added link to the list. Total: {count}"
 msgstr "Ссылка добавлена в список. Всего: {count}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1112
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1137
 msgid "LINK1 LINK2 ... Adds multiple space-separated links to the download list."
 msgstr ""
 "LINK1 LINK2 ... Добавляет несколько ссылок, разделенных пробелами, в "
 "список загрузки."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1127
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1152
 #, python-brace-format
 msgid "Added {added_count} links. Total list size: {count}"
 msgstr "Добавлено ссылок: {added_count}. Общий размер списка: {count}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1137
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1162
 msgid "Lists all links in the download list."
 msgstr "Выводит список всех ссылок в списке загрузки."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1156
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1181
 msgid "NUMBER_OR_LINK Removes a link from the download list by its index or URL."
 msgstr ""
 "НОМЕР_ИЛИ_ССЫЛКА Удаляет ссылку из списка загрузки по ее индексу или "
 "URL-адресу."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1181
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1206
 msgid "Link not found in the list"
 msgstr "Ссылка не найдена в списке"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1183
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1208
 #, python-brace-format
 msgid "Removed link: {link}"
 msgstr "Ссылка удалена: {link}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1190
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1215
 msgid "LINK Downloads a link directly and uploads it to the channel."
 msgstr "LINK Загружает ссылку напрямую и отправляет ее в канал."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1198
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1223
 msgid "Searching and downloading..."
 msgstr "Поиск и загрузка..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1222
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1247
 msgid ""
 "Downloads all links in your list and uploads them to the channel. Can "
 "download normally or as a ZIP archive."
@@ -1090,7 +1109,7 @@ msgstr ""
 "Загружает все ссылки из вашего списка и отправляет их в канал. Можно "
 "загрузить обычно или в виде ZIP-архива."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1234
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1259
 msgid ""
 "How do you want to download these links?\n"
 "1. Download individually (Normal)\n"
@@ -1102,74 +1121,74 @@ msgstr ""
 "2. Сжать всё в ZIP-архив\n"
 "Ответьте только 1 или 2."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1245
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1270
 #, python-brace-format
 msgid "Starting local download of {count} links..."
 msgstr "Запуск локальной загрузки {count} ссылок..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1248
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1273
 #, python-brace-format
 msgid "Starting download of {count} links..."
 msgstr "Запуск загрузки {count} ссылок..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1254
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1279
 #, python-brace-format
 msgid "Resolving and zipping locally {count} links..."
 msgstr "Локальное разрешение и упаковка в ZIP {count} ссылок..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1257
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1282
 #, python-brace-format
 msgid "Resolving and zipping {count} links..."
 msgstr "Разрешение и упаковка в ZIP {count} ссылок..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1259
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1284
 msgid "Invalid option. Please send 'ads' again to select."
 msgstr "Неверный вариант. Пожалуйста, отправьте команду 'ads' снова для выбора."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1265
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1303
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1290
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1328
 #, python-brace-format
 msgid "Processing link {number}/{total}: {link}"
 msgstr "Обработка ссылки {number}/{total}: {link}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1273
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1311
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1298
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1336
 #, python-brace-format
 msgid "Nothing is found for: {link}"
 msgstr "Ничего не найдено для: {link}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1281
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1306
 #, python-brace-format
 msgid "Error downloading {link}: {error}"
 msgstr "Ошибка загрузки {link}: {error}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1331
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1448
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1356
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1473
 msgid "All downloads completed successfully!"
 msgstr "Все загрузки успешно завершены!"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1336
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1453
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1361
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1478
 #, python-brace-format
 msgid "Downloads completed with {error_count} error(s)."
 msgstr "Загрузка завершена с {error_count} ошибкой(ами)."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1345
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1375
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1370
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1400
 msgid "Resolving links..."
 msgstr "Разрешение ссылок..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1359
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1392
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1384
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1417
 msgid "Error: No valid tracks found to download."
 msgstr "Ошибка: Не найдено подходящих треков для загрузки."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1412
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:88
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1437
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:88
 msgid "Error: Failed to download any tracks from this playlist."
 msgstr "Ошибка: Не удалось скачать ни одного трека из этого плейлиста."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1464
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1489
 msgid ""
 "Toggles local download mode for the 'ads' command. When active, files are"
 " saved locally to the VPS instead of uploaded to TeamTalk."
@@ -1177,203 +1196,85 @@ msgstr ""
 "Переключает режим локальной загрузки для команды 'ads'. Когда он активен,"
 " файлы сохраняются локально на VPS, а не отправляются в TeamTalk."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1470
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1495
 msgid "Local download mode (adsc) enabled."
 msgstr "Режим локальной загрузки (adsc) включен."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1472
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1497
 msgid "Local download mode (adsc) disabled."
 msgstr "Режим локальной загрузки (adsc) выключен."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1480
-msgid "The AI is turned off"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1483
-msgid ""
-"The AI is not set up yet. An administrator needs to add a Gemini API key "
-"to config.json (ai.gemini.api_key)"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1487
-msgid ""
-"The AI needs the google-genai package. An administrator can install it "
-"with: pip install -r requirements.txt"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1491
-msgid "The AI service set in config.json (ai.provider) does not exist"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1494
-#, python-brace-format
-msgid "Your question is too long. The limit is {limit} characters"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1498
-#, python-brace-format
-msgid "Please wait {seconds} seconds before asking again"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1502
-msgid "Your previous question is still being answered"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1504
-msgid "The AI is busy right now. Please try again in a moment"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1507
-msgid ""
-"Google did not accept the API key. An administrator needs to check "
-"ai.gemini.api_key"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1510
-msgid "The Gemini API is not available in the country of the bot"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1512
-msgid "The usage limit of the AI was reached. Please try again later"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1514
-msgid "The AI service is not available right now. Please try again later"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1516
-msgid "The AI took too long to answer. Please try again"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1518
-msgid "The bot cannot reach the AI service. Please try again later"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1521
-#, python-brace-format
-msgid ""
-"The AI model {model} is not available. An administrator needs to check "
-"ai.gemini.model"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1524
-msgid "The AI did not give an answer. Try asking in another way"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1525
-#, python-brace-format
-msgid "The AI could not answer: {reason}"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1542
-msgid "AI is thinking..."
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1554
-msgid ""
-"The previous conversation was no longer available, so a new one was "
-"started."
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1560
-#, python-brace-format
-msgid "Sources: {sources}"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1568
-#, python-brace-format
-msgid ""
-"Welcome to {name} chat! You can start talking to the AI.\n"
-"Commands:\n"
-"/clear - Forget the current conversation and start a new topic.\n"
-"/c - End the chat session."
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1576
-msgid ""
-"QUESTION Asks the AI. It searches Google when the answer needs current "
-"information, such as the weather or the news. Send chat to hold a "
-"conversation instead"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1587
-msgid ""
-"Starts a conversation with the AI. Everything you send is then a message "
-"to the AI, until you send /c. /clear starts a new topic"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1613
-msgid "Chat ended"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/commands/user_commands.py:1616
-msgid "Conversation cleared. You can start a new topic"
-msgstr ""
-
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/connectors/tt_player_connector.py:36
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/connectors/tt_player_connector.py:36
 #, python-brace-format
 msgid "Playing: {track_name}"
 msgstr "Воспроизводится: {track_name}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/connectors/tt_player_connector.py:42
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/connectors/tt_player_connector.py:42
 #, python-brace-format
 msgid "Playing: {stream_url}"
 msgstr "Воспроизводится: {stream_url}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/connectors/tt_player_connector.py:53
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/connectors/tt_player_connector.py:53
 #, python-brace-format
 msgid "Paused: {track_name}"
 msgstr "Приостановлено: {track_name}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/connectors/tt_player_connector.py:59
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/connectors/tt_player_connector.py:59
 #, python-brace-format
 msgid "Paused: {stream_url}"
 msgstr "Приостановлено: {stream_url}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:55
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:55
 #, python-brace-format
 msgid "Downloading playlist: {}"
 msgstr "Загрузка плейлиста: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:62
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:62
 #, python-brace-format
 msgid "Downloading track {}: {}"
 msgstr "Загрузка трека {}: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:94
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:94
 msgid "Zipping tracks..."
 msgstr "Архивация треков..."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:109
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/playlist_uploader.py:109
 #, python-brace-format
 msgid "Uploading ZIP: {}"
 msgstr "Загрузка ZIP: {}"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/modules/uploader.py:64
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/modules/uploader.py:67
 msgid "Error: Downloaded file not found."
 msgstr "Ошибка: Загруженный файл не найден."
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/services/yt.py:164
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/services/yt.py:433
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/player/__init__.py:1079
+#, python-brace-format
+msgid "The live stream \"{name}\" has ended."
+msgstr ""
+
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/player/__init__.py:1089
+#, python-brace-format
+msgid ""
+"Could not play \"{name}\": the audio stream could not be loaded. Skipping"
+" to the next track."
+msgstr ""
+
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/player/__init__.py:1093
+#, python-brace-format
+msgid ""
+"Could not play \"{name}\": the audio stream could not be loaded. Please "
+"try again in a moment."
+msgstr ""
+
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/services/yt.py:164
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/services/yt.py:420
 msgid "Unknown Title"
 msgstr "Неизвестное название"
 
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/services/yt.py:191
-#: /home/claude/repo/TTMediaBot-Cross-platform/bot/services/ytm.py:122
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/services/yt.py:189
+#: /home/claude/work/TTMediaBot-Cross-platform/bot/services/ytm.py:82
 msgid "Unknown"
 msgstr "Неизвестно"
-
-#: bot/commands/__init__.py
-msgid "Cancelled."
-msgstr ""
-
-#: bot/commands/user_commands.py
-msgid "Preparing playback..."
-msgstr ""
-
-#: bot/commands/user_commands.py
-msgid "The bot is shutting down"
-msgstr ""
 
 #~ msgid "Cannot upload file to channel"
 #~ msgstr "Невозможно загрузить файл в канал"

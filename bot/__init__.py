@@ -24,7 +24,6 @@ from pydantic import ValidationError
 
 from bot import (
     TeamTalk,
-    ai,
     cache,
     commands,
     config,
@@ -92,7 +91,6 @@ class Bot:
         self.sound_device_manager = sound_devices.SoundDeviceManager(self)
         self.service_manager = services.ServiceManager(self)
         self.module_manager = modules.ModuleManager(self)
-        self.ai_manager = ai.AIManager(lambda: self.config.ai)
         self.command_processor = commands.CommandProcessor(self)
         self.update_checker = updater.UpdateChecker(self)
         

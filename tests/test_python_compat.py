@@ -294,7 +294,7 @@ class ConfigDumpTests(unittest.TestCase):
         from bot.config.models import ConfigModel
 
         data = dump_model(ConfigModel())
-        for section in ("general", "player", "teamtalk", "services", "logger", "ai"):
+        for section in ("general", "player", "teamtalk", "services", "logger"):
             self.assertIn(section, data)
 
 

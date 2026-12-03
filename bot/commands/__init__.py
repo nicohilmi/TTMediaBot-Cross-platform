@@ -95,9 +95,6 @@ class CommandProcessor:
             "rd": user_commands.RemoveLinkCommand,
             "ldd": user_commands.DownloadDirectCommand,
             "adsc": user_commands.ToggleLocalDownloadCommand,
-            # --- AI ---
-            "ai": user_commands.AICommand,
-            "chat": user_commands.ChatCommand,
         }
         self.admin_commands_dict = {
             "cg": admin_commands.ChangeGenderCommand,
@@ -172,7 +169,6 @@ class CommandProcessor:
 
     def _run(self, message: Message) -> None:
         try:
-            chat_message = False
             pending = self.take_pending(message.user.id, message.text)
             if pending is not None and pending[1]:
                 logging.info(f"Pending '{pending[0].kind}' request cancelled by user {message.user.username}")
@@ -181,20 +177,12 @@ class CommandProcessor:
             if pending is not None:
                 command_name = pending[0].kind
                 arg = message.text
-            elif self._is_chat_message(message.user):
-                # Everything a user in a chat with the AI sends is for the AI.
-                command_name = "chat"
-                arg = message.text
-                chat_message = True
             else:
                 command_name, arg = self.parse_command(message.text)
             
             logging.info(f"Executing command '{command_name}' with args '{arg}' from user {message.user.username}")
             if self.check_access(message.user, command_name):
-                if chat_message:
-                    command_class = user_commands.AIChatMessageCommand
-                else:
-                    command_class = self.get_command(command_name, message.user)
+                command_class = self.get_command(command_name, message.user)
                 command = command_class(self)
                 result = command(arg, message.user)
                 if result:
@@ -240,16 +228,6 @@ class CommandProcessor:
                 self.translator.translate("Error: {}").format(str(e)),
                 message.user,
             )
-
-    def _is_chat_message(self, user: User) -> bool:
-        manager = self.bot.ai_manager
-        if not manager.is_chatting(user):
-            return False
-        if user.channel.id != self.ttclient.channel.id:
-            # Someone who left the bot's channel is no longer talking to the bot.
-            manager.end_chat(user)
-            return False
-        return True
 
     def check_access(self, user: User, command: str) -> bool:
         if (

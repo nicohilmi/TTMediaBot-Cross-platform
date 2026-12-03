@@ -27,7 +27,6 @@ def make_processor():
     processor.translator = SimpleNamespace(translate=lambda text: text)
     processor.config = SimpleNamespace(general=SimpleNamespace(blocked_commands=[]))
     processor.locked = False
-    processor.bot = SimpleNamespace(ai_manager=SimpleNamespace(is_chatting=lambda user: False))
 
     def recording(name):
         class Recorder:

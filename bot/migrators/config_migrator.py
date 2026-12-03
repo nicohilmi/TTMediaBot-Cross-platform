@@ -51,9 +51,24 @@ def to_v2(config_data: config_data_type) -> config_data_type:
     return update_version(config_data, 2)
 
 
+def to_v3(config_data: config_data_type) -> config_data_type:
+    # Version 4.3.0 removed the AI (Gemini) feature: its "ai" section is dropped and
+    # its two commands are no longer listed as blocked, so nothing stale stays in the file.
+    config_data.pop("ai", None)
+    general = config_data.get("general")
+    if isinstance(general, dict):
+        blocked = general.get("blocked_commands")
+        if isinstance(blocked, list):
+            general["blocked_commands"] = [
+                name for name in blocked if name not in ("ai", "chat")
+            ]
+    return update_version(config_data, 3)
+
+
 migrate_functs: Dict[int, Callable[[config_data_type], config_data_type]] = {
     1: to_v1,
     2: to_v2,
+    3: to_v3,
 }
 
 

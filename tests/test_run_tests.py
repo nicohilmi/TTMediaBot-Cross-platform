@@ -33,11 +33,11 @@ class MissingPackagesTests(TestCase):
 
     def test_a_missing_parent_package_counts_as_missing(self):
         def find_spec(name):
-            if name == "google.genai":
-                raise ModuleNotFoundError("No module named 'google'")
+            if name == "yt_dlp":
+                raise ModuleNotFoundError("No module named 'yt_dlp'")
             return object()
 
-        self.assertEqual(rt.missing_packages(find_spec), [("google.genai", "google-genai")])
+        self.assertEqual(rt.missing_packages(find_spec), [("yt_dlp", "yt-dlp")])
 
     def test_the_list_matches_requirements_txt(self):
         requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8").lower()

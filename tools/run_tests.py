@@ -42,7 +42,6 @@ REQUIRED_PACKAGES = (
     ("numpy", "numpy"),
     ("bs4", "beautifulsoup4"),
     ("httpx", "httpx[http2]"),
-    ("google.genai", "google-genai"),
     ("pyshorteners", "pyshorteners"),
     ("babel", "babel"),
     ("yt_dlp", "yt-dlp"),

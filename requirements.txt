@@ -7,7 +7,6 @@ pydantic
 pyshorteners
 requests
 httpx[http2]
-google-genai
 yt-dlp[default]
 py-yt-search
 ytmusicapi

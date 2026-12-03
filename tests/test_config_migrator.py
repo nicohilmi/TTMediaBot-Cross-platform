@@ -8,15 +8,15 @@ from bot.migrators import config_migrator
 from bot.migrators.config_merge import add_missing, count_added
 
 DEFAULTS = {
-    "config_version": 2,
+    "config_version": 3,
     "general": {"language": "en", "blocked_commands": []},
     "player": {"default_volume": 50},
-    "ai": {"enabled": True, "gemini": {"api_key": "", "model": "gemini-x"}},
+    "extra": {"enabled": True, "nested": {"token": "", "model": "nested-x"}},
 }
 
 
 class FakeManager:
-    version = 2
+    version = 3
 
     def __init__(self, path, defaults=DEFAULTS):
         self.file_name = path
@@ -40,14 +40,14 @@ class AddMissingTests(TestCase):
             {"general": {"language": "id"}}, DEFAULTS
         )
         self.assertEqual(merged["general"], {"language": "id", "blocked_commands": []})
-        self.assertEqual(sorted(added), ["ai", "config_version", "general.blocked_commands", "player"])
+        self.assertEqual(sorted(added), ["config_version", "extra", "general.blocked_commands", "player"])
 
     def test_values_of_the_user_are_never_touched(self):
         mine = {
             "config_version": 1,
             "general": {"language": "id", "blocked_commands": ["dl", "dlv"]},
             "player": {"default_volume": 10},
-            "ai": {"enabled": False, "gemini": {"api_key": "SECRET", "model": "mine"}},
+            "extra": {"enabled": False, "nested": {"token": "SECRET", "model": "mine"}},
         }
         merged, added = add_missing(copy.deepcopy(mine), DEFAULTS)
         self.assertEqual(merged, mine)
@@ -55,7 +55,7 @@ class AddMissingTests(TestCase):
 
     def test_unknown_keys_stay_and_the_order_follows_the_defaults(self):
         merged, _ = add_missing({"zzz": 1, "player": {"x": 2, "default_volume": 5}}, DEFAULTS)
-        self.assertEqual(list(merged)[:4], ["config_version", "general", "player", "ai"])
+        self.assertEqual(list(merged)[:4], ["config_version", "general", "player", "extra"])
         self.assertEqual(list(merged)[-1], "zzz")
         self.assertEqual(merged["player"], {"default_volume": 5, "x": 2})
 
@@ -65,12 +65,12 @@ class AddMissingTests(TestCase):
         self.assertEqual(DEFAULTS["general"]["blocked_commands"], [])
 
     def test_a_setting_that_changed_type_is_left_for_validation(self):
-        merged, _ = add_missing({"ai": "oops"}, DEFAULTS)
-        self.assertEqual(merged["ai"], "oops")
+        merged, _ = add_missing({"extra": "oops"}, DEFAULTS)
+        self.assertEqual(merged["extra"], "oops")
 
     def test_added_settings_are_counted_one_by_one(self):
         merged, added = add_missing({}, DEFAULTS)
-        self.assertEqual(count_added(merged, ["ai"]), 3)  # enabled, api_key, model
+        self.assertEqual(count_added(merged, ["extra"]), 3)  # enabled, api_key, model
 
 
 class MigrateTests(TestCase):
@@ -94,14 +94,14 @@ class MigrateTests(TestCase):
         data = config_migrator.migrate(manager, self.read())
         written = self.read()
         self.assertEqual(data, written)
-        self.assertEqual(written["config_version"], 2)
+        self.assertEqual(written["config_version"], 3)
         self.assertEqual(written["general"]["language"], "id")
         self.assertEqual(written["general"]["blocked_commands"], ["dl"])
         self.assertEqual(written["player"]["default_volume"], 25)
-        self.assertEqual(written["ai"]["gemini"]["model"], "gemini-x")
+        self.assertEqual(written["extra"]["nested"]["model"], "nested-x")
         result = manager.migration
-        self.assertEqual((result.from_version, result.to_version), (1, 2))
-        self.assertEqual(result.added, ["ai"])
+        self.assertEqual((result.from_version, result.to_version), (1, 3))
+        self.assertEqual(result.added, ["extra"])
         self.assertEqual(result.added_count, 3)
         self.assertTrue(result.written)
         self.assertEqual(self.read(self.path + ".bak"), old)
@@ -112,7 +112,7 @@ class MigrateTests(TestCase):
         config_migrator.migrate(manager, self.read())
         self.assertEqual(manager.migration.from_version, 0)
         self.assertEqual(self.read()["general"]["language"], "id")
-        self.assertEqual(self.read()["config_version"], 2)
+        self.assertEqual(self.read()["config_version"], 3)
 
     def test_a_current_file_is_not_rewritten(self):
         self.write(DEFAULTS)
@@ -134,11 +134,11 @@ class MigrateTests(TestCase):
         self.assertEqual(manager.migration.added, [])
 
     def test_a_file_from_a_newer_bot_stops_the_start(self):
-        self.write({"config_version": 3})
+        self.write({"config_version": 4})
         with self.assertRaises(SystemExit) as caught:
             config_migrator.migrate(FakeManager(self.path), self.read())
         self.assertIn("newer version", str(caught.exception))
-        self.assertEqual(self.read(), {"config_version": 3})
+        self.assertEqual(self.read(), {"config_version": 4})
 
     def test_an_invalid_version_stops_the_start(self):
         for bad in ("2", -1, True, 1.5):
@@ -152,29 +152,86 @@ class MigrateTests(TestCase):
         manager.fail_to_write = True
         with self.assertLogs(level="WARNING"):
             data = config_migrator.migrate(manager, self.read())
-        self.assertEqual(data["ai"]["gemini"]["model"], "gemini-x")
+        self.assertEqual(data["extra"]["nested"]["model"], "nested-x")
         self.assertFalse(manager.migration.written)
 
     def test_a_registered_step_can_rename_a_setting(self):
         defaults = copy.deepcopy(DEFAULTS)
-        defaults["config_version"] = 3
+        defaults["config_version"] = 4
         defaults["general"] = {"locale": "en"}
 
-        def to_v3(data):
+        def to_v4(data):
             general = data.setdefault("general", {})
             if "language" in general:
                 general["locale"] = general.pop("language")
-            return config_migrator.update_version(data, 3)
+            return config_migrator.update_version(data, 4)
 
         manager = FakeManager(self.path, defaults)
-        manager.version = 3
-        config_migrator.migrate_functs[3] = to_v3
+        manager.version = 4
+        config_migrator.migrate_functs[4] = to_v4
         try:
-            self.write({"config_version": 2, "general": {"language": "id"}})
+            self.write({"config_version": 3, "general": {"language": "id"}})
             config_migrator.migrate(manager, self.read())
         finally:
-            del config_migrator.migrate_functs[3]
+            del config_migrator.migrate_functs[4]
         self.assertEqual(self.read()["general"], {"locale": "id"})
+
+
+class RemoveAiSectionTests(TestCase):
+    """Version 3 removed the AI (Gemini) feature; a version 2 file must still start."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "config.json")
+
+    def write(self, data):
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+
+    def read(self, path=None):
+        with open(path or self.path, encoding="utf-8") as f:
+            return json.load(f)
+
+    def old_file(self):
+        return {
+            "config_version": 2,
+            "general": {"language": "id", "blocked_commands": ["dl", "ai", "chat"]},
+            "player": {"default_volume": 25},
+            "teamtalk": {"hostname": "tt.example.test", "tcp_port": 10444},
+            "ai": {"enabled": True, "gemini": {"api_key": "SECRET", "model": "gemini-x"}},
+        }
+
+    def test_a_version_2_file_loses_the_ai_section_and_keeps_everything_else(self):
+        old = self.old_file()
+        self.write(old)
+        manager = FakeManager(self.path)
+        data = config_migrator.migrate(manager, self.read())
+        written = self.read()
+        self.assertEqual(data, written)
+        self.assertEqual(written["config_version"], 3)
+        self.assertNotIn("ai", written)
+        self.assertEqual(written["general"]["language"], "id")
+        self.assertEqual(written["general"]["blocked_commands"], ["dl"])
+        self.assertEqual(written["player"]["default_volume"], 25)
+        self.assertEqual(
+            written["teamtalk"], {"hostname": "tt.example.test", "tcp_port": 10444}
+        )
+        self.assertEqual((manager.migration.from_version, manager.migration.to_version), (2, 3))
+        self.assertTrue(manager.migration.written)
+        self.assertEqual(self.read(self.path + ".bak"), old)
+
+    def test_a_version_2_file_without_the_ai_parts_only_changes_its_version(self):
+        self.write({"config_version": 2, "general": {"language": "id", "blocked_commands": []}})
+        config_migrator.migrate(FakeManager(self.path), self.read())
+        written = self.read()
+        self.assertEqual(written["config_version"], 3)
+        self.assertEqual(written["general"], {"language": "id", "blocked_commands": []})
+
+    def test_the_step_is_registered_and_is_safe_on_odd_files(self):
+        self.assertIs(config_migrator.migrate_functs[3], config_migrator.to_v3)
+        self.assertEqual(config_migrator.to_v3({}), {"config_version": 3})
+        odd = config_migrator.to_v3({"general": {"blocked_commands": "dl"}})
+        self.assertEqual(odd["general"]["blocked_commands"], "dl")
 
 
 try:

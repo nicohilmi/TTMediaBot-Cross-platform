@@ -1253,3 +1253,29 @@ The version number stays 4.2.3. No command or option was added or removed.
 
 ### 🧪 Tests
 - New: `test_yt_dlp_client.py`, `test_youtube_search.py`, `test_yt_service_yt_dlp.py`, `test_no_shared_youtube_service.py`; `test_run_tests.py`, `test_ytm_service.py`, `test_autoplay_race.py`, `test_live_streams.py`, `test_track_refresh.py`, `test_python_compat.py` and the deployment tests were adapted to the new design. Nothing was run against the real YouTube.
+
+## 🚀 Version 4.3.0: YouTube Engine Rebuilt on yt-dlp, AI (Gemini) Removed *(12/03/2026)*
+
+The number goes from 4.2.3 to 4.3.0 because the architecture changed a lot: the YouTube engine is no longer the Node.js bridge but yt-dlp with Deno (see the entry "YouTube moves from the YouTube.js bridge to yt-dlp" above). The AI feature is removed in the same release.
+
+### 🗑️ Removed: the AI (Gemini) feature
+- The `ai` and `chat` commands, the `bot/ai/` package (`errors.py`, `gemini.py`, `manager.py`, `provider.py`, `text.py`), the chat routing in `CommandProcessor._run` (`_is_chat_message`), the `ai_manager` of `Bot`, the `ai` section of `config.json` and `config_default.json`, and the `google-genai` dependency (`requirements.txt`, `tools/run_tests.py`).
+- The AI tests `test_ai_commands.py`, `test_ai_gemini.py`, `test_ai_manager.py` and `test_ai_text.py`; the AI sections of `README.md` and `README_WINDOWS.md`; the Gemini row of the code map in `README_DEVELOPERS_AI.md`.
+- Locale catalogs (`.pot`, `.po`, `.mo`) were rebuilt without the AI strings.
+- Not touched: playback, queue, search results, downloads, the TeamTalk connection (including `split()`), `dlp` / `ads` pending requests (`PENDING_CANCEL_WORDS`), the updater and the installers. `httpx[http2]` stays: `bot/services/yt.py` uses it.
+
+### 🔄 Changed: `config.json` of an existing install keeps working
+- `CONFIG_VERSION` is raised to **3** (it is not lowered, so a file with `"config_version": 2` still starts).
+- New step `to_v3` in `bot/migrators/config_migrator.py`: it removes the `ai` section and takes `ai` and `chat` out of `general.blocked_commands`. Every other setting of the user is kept, and the old file is saved as `config.json.bak`.
+
+### 🔖 Version
+- Raised to **4.3.0** (`bot/app_vars.py`).
+
+### 🧪 Tests
+- New in `tests/test_config_migrator.py`: a version 2 file with an `ai` section and `blocked_commands: ["dl", "ai", "chat"]` becomes version 3 without `ai` and with `["dl"]`, and `language`, `default_volume` and `teamtalk` are unchanged; a version 2 file without AI parts only changes its version; the step is registered. The dummy defaults of that file no longer use an `ai` section, and the test of a custom migration step now uses step 4.
+- Adapted: `test_python_compat.py`, `test_pending_requests.py`, `test_run_tests.py`.
+- Last run (Python 3.12, Linux): 679 tests, 3 skipped (Windows PowerShell only on Windows), 4 failed. The 4 failures are `ConnectionFlagTests` in `tests/test_teamtalk_flags.py` (`8192 != 24576`); they fail the same way on the code before this change and are not caused by it.
+
+### 📁 Files Changed
+- **Removed:** `bot/ai/`, `tests/test_ai_commands.py`, `tests/test_ai_gemini.py`, `tests/test_ai_manager.py`, `tests/test_ai_text.py`.
+- **Changed:** `bot/__init__.py`, `bot/app_vars.py`, `bot/commands/__init__.py`, `bot/commands/user_commands.py`, `bot/config/models.py`, `bot/migrators/config_migrator.py`, `config.json`, `config_default.json`, `requirements.txt`, `tools/run_tests.py`, `tests/test_config_migrator.py`, `tests/test_pending_requests.py`, `tests/test_python_compat.py`, `tests/test_run_tests.py`, `README.md`, `README_WINDOWS.md`, `README_DEVELOPERS_AI.md`, `locale/` (`TTMediaBot.pot`, every `.po` and `.mo`), `CHANGELOG.md`.

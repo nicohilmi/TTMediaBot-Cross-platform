@@ -17,7 +17,6 @@ The main [README.md](README.md) describes the Linux/Docker deployment. This file
 - [Running the Bot](#-running-the-bot)
 - [YouTube (yt-dlp and Deno)](#-youtube-yt-dlp-and-deno)
 - [YouTube Music, Autoplay and Downloads](#-youtube-music-autoplay-and-downloads)
-- [AI (Gemini)](#-ai-gemini)
 - [Commands](#-commands)
 - [YouTube & YouTube Music Cookies](#-youtube--youtube-music-cookies)
 - [Supported Languages](#-supported-languages)
@@ -303,54 +302,6 @@ These features work exactly as described in [README.md](README.md). A short summ
 
 ---
 
-## 🤖 AI (Gemini)
-
-The bot can answer questions with Google's Gemini models, through the official `google-genai` library. Answers can use **Grounding with Google Search**, so questions about the weather, the news or a match get current information instead of old knowledge.
-
-### Turn it on
-
-1. Create an API key at <https://aistudio.google.com/apikey>.
-2. Put it in `config.json` under `ai` → `gemini` → `api_key`. (Or leave it empty and set the `GEMINI_API_KEY` environment variable.)
-3. Install the packages (`install_windows.bat` does it) and restart the bot with `rs`. The `google-genai` library is part of `requirements.txt` and needs Python 3.11 or newer.
-
-### Using it
-
-| Command | What it does |
-| :--- | :--- |
-| `ai QUESTION` | Asks one question, for example `ai bagaimana cuaca di blora saat ini`. Nothing is remembered afterwards. |
-| `chat` | Starts a conversation. From then on **everything you send is a message to the AI**, and the AI remembers what was said. Commands inside a chat: `/clear` forgets the conversation and starts a new topic, `/c` ends the chat. `chat QUESTION` starts a chat and asks at once. |
-
-The answers are plain text (no Markdown symbols), are cut at `max_answer_length` characters and are sent as several messages when they are long. When the answer was found with Google Search, the names of the websites are added at the end.
-
-### Settings (`config.json` → `ai`)
-
-| Setting | Default | Meaning |
-| :--- | :--- | :--- |
-| `enabled` | `true` | Turns the `ai` and `chat` commands on or off. An administrator can also block one with `bc +ai`. |
-| `provider` | `"gemini"` | The service that answers. Only Gemini exists for now. |
-| `cooldown_seconds` | `2.0` | Seconds a user has to wait between two questions. |
-| `max_question_length` | `2000` | Longest question in characters (`0` = no limit). |
-| `max_answer_length` | `1500` | Longest answer in characters (`0` = no limit). |
-| `show_sources` | `true` | Names the websites a searched answer is based on. |
-| `chat_idle_minutes` | `30` | A chat ends by itself after this many minutes without a message (`0` = never). |
-| `max_concurrent_requests` | `3` | Questions answered at the same time, for all users together. |
-| `gemini.api_key` | `""` | Your key. Empty uses `GEMINI_API_KEY` or `GOOGLE_API_KEY`. |
-| `gemini.model` | `"gemini-3.8-flash"` | The model. Google renames and retires models now and then; the current names are at <https://ai.google.dev/gemini-api/docs/models>. |
-| `gemini.google_search` | `true` | Grounding with Google Search. |
-| `gemini.thinking_level` | `"low"` | `"low"` (fastest), `"medium"` or `"high"`; empty uses the model's default. |
-| `gemini.timeout_seconds` | `60` | Seconds to wait for Google before one request is given up. |
-| `gemini.max_retries` | `2` | How often a request is repeated when Google is busy or the network fails. |
-| `gemini.system_instruction` | `""` | Extra instructions for every answer. Empty uses the built-in ones. |
-
-Things to know:
-
-- A single question is sent without being stored. A chat is kept by Google, as part of the Interactions API, so that the bot only has to send the newest message; `/clear` and `/c` forget it on the bot's side, and Google deletes it after its own retention time.
-- Google's free tier has limits, and a key with billing turned on is charged by Google. When a limit is reached the bot says so.
-- Questions and answers go through Google. Do not enable the AI on a server where that is not acceptable.
-- Google has terms for Grounding with Google Search, including how its "Search Suggestions" are shown. A text bot cannot show that widget, so read the terms before you use it publicly.
-
----
-
 ## 🎮 Commands
 
 Send these commands to the bot via private message (PM) or in the channel (if enabled).
@@ -393,8 +344,6 @@ Send these commands to the bot via private message (PM) or in the channel (if en
 | **sr** | `[on/off]` | Toggles Search Results Mode. When active, `p QUERY` shows a numbered list instead of playing immediately. Save with `sc`. |
 | **sl** | `[number]` | Selects and plays result NUMBER from the last `sr` search list. |
 | **slc** | `[number]` | Sets how many results are shown in `sr` mode. The volatile count defaults to 1 after every restart; no argument shows the current count. |
-| **ai** | `question` | Asks the AI (Gemini). It searches Google when the answer needs current information, such as the weather. |
-| **chat** | `[question]` | Starts a conversation with the AI. Inside a chat everything you send goes to the AI; `/clear` starts a new topic and `/c` ends the chat. |
 | **a** | | Shows about info. |
 
 ### Admin Commands
@@ -702,7 +651,7 @@ The tests do not need the internet, a TeamTalk server or `TeamTalk5.dll`: they l
 
 ```powershell
 venv\Scripts\python.exe -m unittest discover -s tests -t . -v
-venv\Scripts\python.exe -m unittest tests.test_ai_manager -v
+venv\Scripts\python.exe -m unittest tests.test_ffmpeg_engine -v
 ```
 
 The first line runs everything, the second a single file. Some tests need Git (the update tests) and FFmpeg (the audio tests), and skip themselves when it is missing.
